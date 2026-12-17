@@ -28,6 +28,15 @@ const renderRow = () =>
     />,
   );
 
+const renderRowWithAi = (aiProvider: 'openai' | 'deepseek' | 'server') =>
+  render(
+    <VoiceNarrationRow
+      aiProvider={aiProvider}
+      validate={vi.fn(async () => ({ valid: true }))}
+      requestMicrophoneAccess={async () => {}}
+    />,
+  );
+
 describe('VoiceNarrationRow', () => {
   beforeEach(async () => {
     await localStorage.set({
@@ -55,10 +64,13 @@ describe('VoiceNarrationRow', () => {
     expect((await localStorage.get(['voiceProvider'])).voiceProvider).toBe('server');
   });
 
-  it('says the server has no address yet', async () => {
-    await localStorage.set({ voiceProvider: 'server' });
+  it('offers the local Whisper server without configuring an AI server', async () => {
+    await localStorage.set({ voiceProvider: 'server', voiceServerUrl: '', aiServerUrl: '' });
     renderRow();
-    expect(await screen.findByText('settings.noServer')).toBeInTheDocument();
+    expect(await screen.findByText('settings.transcriptionModel')).toBeInTheDocument();
+    expect((screen.getByLabelText('settings.voiceServerUrl') as HTMLInputElement).value).toBe(
+      'http://127.0.0.1:8787/v1',
+    );
   });
 
   it('asks for a key when a hosted provider is picked', async () => {
@@ -66,5 +78,14 @@ describe('VoiceNarrationRow', () => {
     renderRow();
     await waitFor(() => expect(screen.getByText('onboarding.voiceNeedsKey')).toBeInTheDocument());
     expect(screen.queryByText('settings.transcriptionModel')).not.toBeInTheDocument();
+  });
+
+  it('offers the local server even when the AI provider is not an own server', async () => {
+    await localStorage.set({ voiceProvider: 'server', voiceServerUrl: '', aiServerUrl: '' });
+    renderRowWithAi('deepseek');
+    expect(await screen.findByText('settings.transcriptionModel')).toBeInTheDocument();
+    expect((screen.getByLabelText('settings.voiceServerUrl') as HTMLInputElement).value).toBe(
+      'http://127.0.0.1:8787/v1',
+    );
   });
 });

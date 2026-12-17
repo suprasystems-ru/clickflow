@@ -5,7 +5,9 @@ import { SecretInput } from '../../ai/components/SecretInput';
 import type { ApiKeysState } from '../../ai/hooks/use-api-keys';
 import { SettingsCard } from '../../common/components/SettingsCard';
 import { Input } from '../../components/ui/input';
+import { LOCAL_WHISPER_URL } from '../lib/local-whisper-url';
 import { MicrophonePicker } from './MicrophonePicker';
+import { TranscriptionModelField } from './TranscriptionModelField';
 
 interface NarrationSettingsProps {
   keys: ApiKeysState;
@@ -29,7 +31,7 @@ export function NarrationSettings({
 }: NarrationSettingsProps) {
   const [microphoneId, setMicrophoneId] = useState('');
   const [serverModel, setServerModel] = useState('medium');
-  const [serverUrl, setServerUrl] = useState('http://127.0.0.1:8787/v1');
+  const [serverUrl, setServerUrl] = useState(LOCAL_WHISPER_URL);
   const [apiKey, setApiKey] = useState('');
   const [customDictionary, setCustomDictionary] = useState(DEFAULT_DICTIONARY);
 
@@ -46,7 +48,7 @@ export function NarrationSettings({
         setServerUrl(
           typeof stored.voiceServerUrl === 'string' && stored.voiceServerUrl.trim()
             ? stored.voiceServerUrl
-            : 'http://127.0.0.1:8787/v1',
+            : LOCAL_WHISPER_URL,
         );
         setApiKey(typeof stored.voiceApiKey === 'string' ? stored.voiceApiKey : '');
         setCustomDictionary(
@@ -75,7 +77,7 @@ export function NarrationSettings({
               setServerUrl(e.target.value);
               save({ voiceServerUrl: e.target.value });
             }}
-            placeholder="http://127.0.0.1:8787/v1"
+            placeholder={LOCAL_WHISPER_URL}
             className="h-8 text-[13px] rounded-lg border-border"
           />
         </div>
@@ -95,18 +97,14 @@ export function NarrationSettings({
           />
         </div>
 
-        <div>
-          <label className="block text-[11px] font-semibold text-foreground mb-1">Модель по умолчанию</label>
-          <Input
-            value={serverModel}
-            onChange={(e) => {
-              setServerModel(e.target.value);
-              save({ voiceServerModel: e.target.value });
-            }}
-            placeholder="medium"
-            className="h-8 text-[13px] rounded-lg border-border"
-          />
-        </div>
+        <TranscriptionModelField
+          value={serverModel}
+          onChange={(next) => {
+            setServerModel(next);
+            save({ voiceServerModel: next });
+          }}
+          inputClassName="h-8 text-[13px] rounded-lg border-border"
+        />
 
         <div>
           <label className="block text-[11px] font-semibold text-foreground mb-1">

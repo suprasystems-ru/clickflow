@@ -8,8 +8,10 @@ import { type ProviderOption, ProviderSelect } from '../../ai/components/Provide
 import { useApiKeys } from '../../ai/hooks/use-api-keys';
 import type { ValidateKey } from '../../ai/types';
 import { Switch } from '../../common/components/Switch';
+import { Input } from '../../components/ui/input';
 import { MicrophonePicker } from '../../voice/components/MicrophonePicker';
 import { TranscriptionModelField } from '../../voice/components/TranscriptionModelField';
+import { LOCAL_WHISPER_URL } from '../../voice/lib/local-whisper-url';
 
 interface VoiceNarrationRowProps {
   aiProvider: AiChoice;
@@ -30,10 +32,10 @@ export function VoiceNarrationRow({
   const [enabled, setEnabled] = useState(false);
   const [provider, setProvider] = useState<VoiceProvider>('openai');
   const [microphoneId, setMicrophoneId] = useState('');
-  const [serverModel, setServerModel] = useState('');
+  const [serverUrl, setServerUrl] = useState(LOCAL_WHISPER_URL);
+  const [serverModel, setServerModel] = useState('medium');
   const sharesKey = aiProvider === 'openai';
-  const serverSpeaksOpenai = keys.server.protocol === 'openai';
-  const serverReady = serverSpeaksOpenai && Boolean(keys.server.url.trim());
+  const serverReady = Boolean(serverUrl.trim());
   const options: ProviderOption<VoiceProvider>[] = [
     { value: 'openai', label: KEY_PROVIDER_LABELS.openai, logo: 'openai', available: true },
     { value: 'groq', label: KEY_PROVIDER_LABELS.groq, logo: 'groq', available: true },
@@ -41,14 +43,21 @@ export function VoiceNarrationRow({
   ];
 
   useEffect(() => {
-    void localStorage.get(['voiceEnabled', 'voiceProvider', 'voiceMicrophoneId', 'voiceServerModel']).then((stored) => {
-      setEnabled(stored.voiceEnabled === true);
-      if (stored.voiceProvider === 'openai' || stored.voiceProvider === 'groq' || stored.voiceProvider === SERVER) {
-        setProvider(stored.voiceProvider);
-      }
-      if (typeof stored.voiceMicrophoneId === 'string') setMicrophoneId(stored.voiceMicrophoneId);
-      if (typeof stored.voiceServerModel === 'string') setServerModel(stored.voiceServerModel);
-    });
+    void localStorage
+      .get(['voiceEnabled', 'voiceProvider', 'voiceMicrophoneId', 'voiceServerModel', 'voiceServerUrl'])
+      .then((stored) => {
+        setEnabled(stored.voiceEnabled === true);
+        if (stored.voiceProvider === 'openai' || stored.voiceProvider === 'groq' || stored.voiceProvider === SERVER) {
+          setProvider(stored.voiceProvider);
+        }
+        if (typeof stored.voiceMicrophoneId === 'string') setMicrophoneId(stored.voiceMicrophoneId);
+        if (typeof stored.voiceServerUrl === 'string' && stored.voiceServerUrl.trim()) {
+          setServerUrl(stored.voiceServerUrl);
+        }
+        if (typeof stored.voiceServerModel === 'string' && stored.voiceServerModel.trim()) {
+          setServerModel(stored.voiceServerModel);
+        }
+      });
   }, []);
 
   const choose = (next: VoiceProvider) => {
@@ -59,7 +68,7 @@ export function VoiceNarrationRow({
   const toggle = (on: boolean) => {
     setEnabled(on);
     void localStorage.set({ voiceEnabled: on });
-    if (on && sharesKey) choose('openai');
+    if (on) void localStorage.set({ voiceProvider: provider });
   };
 
   return (
@@ -76,45 +85,50 @@ export function VoiceNarrationRow({
       </div>
       {enabled && (
         <>
-          {!sharesKey && (
-            <div className="flex flex-col gap-2">
-              {provider !== SERVER && (
-                <p className="text-[11.5px] text-muted-foreground">{i18n.t('onboarding.voiceNeedsKey')}</p>
-              )}
-              <ProviderSelect
-                value={provider}
-                onChange={choose}
-                options={options}
-                triggerClassName="h-10 w-full rounded-[9px] px-3 text-[12.5px]"
-              />
-              {provider === SERVER ? (
-                <>
-                  {!serverReady && (
-                    <p className="text-[11.5px] text-muted-foreground">
-                      {i18n.t(serverSpeaksOpenai ? 'settings.noServer' : 'settings.voiceServerNeedsOpenai')}
-                    </p>
-                  )}
-                  <TranscriptionModelField
-                    value={serverModel}
-                    onChange={(next) => {
-                      setServerModel(next);
-                      void localStorage.set({ voiceServerModel: next });
-                    }}
-                    inputClassName="h-10 rounded-[9px] px-3 text-[12.5px]"
-                  />
-                </>
-              ) : (
-                <ProviderKeyRow
-                  key={provider}
-                  bare
-                  provider={provider}
-                  value={keys.keys[provider] ?? ''}
-                  onChange={(next) => keys.setKey(provider, next)}
-                  validate={validate}
+          <div className="flex flex-col gap-2">
+            {provider !== SERVER && !(provider === 'openai' && sharesKey) && (
+              <p className="text-[11.5px] text-muted-foreground">{i18n.t('onboarding.voiceNeedsKey')}</p>
+            )}
+            <ProviderSelect
+              value={provider}
+              onChange={choose}
+              options={options}
+              triggerClassName="h-10 w-full rounded-[9px] px-3 text-[12.5px]"
+            />
+            {provider === SERVER ? (
+              <>
+                {!serverReady && <p className="text-[11.5px] text-muted-foreground">{i18n.t('settings.noServer')}</p>}
+                <Input
+                  value={serverUrl}
+                  onChange={(e) => {
+                    setServerUrl(e.target.value);
+                    void localStorage.set({ voiceProvider: SERVER, voiceServerUrl: e.target.value });
+                  }}
+                  placeholder={LOCAL_WHISPER_URL}
+                  aria-label={i18n.t('settings.voiceServerUrl')}
+                  className="h-10 rounded-[9px] px-3 text-[12.5px]"
                 />
-              )}
-            </div>
-          )}
+                <p className="text-[11.5px] text-muted-foreground">{i18n.t('settings.voiceServerHint')}</p>
+                <TranscriptionModelField
+                  value={serverModel}
+                  onChange={(next) => {
+                    setServerModel(next);
+                    void localStorage.set({ voiceProvider: SERVER, voiceServerModel: next });
+                  }}
+                  inputClassName="h-10 rounded-[9px] px-3 text-[12.5px]"
+                />
+              </>
+            ) : provider === 'openai' && sharesKey ? null : (
+              <ProviderKeyRow
+                key={provider}
+                bare
+                provider={provider}
+                value={keys.keys[provider] ?? ''}
+                onChange={(next) => keys.setKey(provider, next)}
+                validate={validate}
+              />
+            )}
+          </div>
           {microphoneAccess}
           <MicrophonePicker
             live

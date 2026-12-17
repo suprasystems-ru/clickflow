@@ -22,24 +22,19 @@ const keysWith = (server: Partial<ApiKeysState['server']>): ApiKeysState => ({
   setServer: () => {},
 });
 
-describe('NarrationSettings with the server picked', () => {
+describe('NarrationSettings', () => {
   beforeEach(async () => {
     await localStorage.set({ voiceProvider: 'server' });
   });
 
-  it('says the server has no address yet', async () => {
+  it('shows the local Whisper URL by default', async () => {
     render(<NarrationSettings keys={keysWith({})} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('settings.noServer');
+    const url = (await screen.findByPlaceholderText('http://127.0.0.1:8787/v1')) as HTMLInputElement;
+    expect(url.value).toBe('http://127.0.0.1:8787/v1');
   });
 
-  it('says the server must speak the OpenAI protocol', async () => {
-    render(<NarrationSettings keys={keysWith({ url: 'https://llm.example/v1', protocol: 'anthropic' })} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('settings.voiceServerNeedsOpenai');
-  });
-
-  it('says nothing once the server is ready', async () => {
-    render(<NarrationSettings keys={keysWith({ url: 'https://llm.example/v1' })} />);
+  it('shows the transcription model field', async () => {
+    render(<NarrationSettings keys={keysWith({})} />);
     expect(await screen.findByText('settings.transcriptionModel')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
