@@ -1,0 +1,22 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@/core/*": ["../../packages/core/src/*"],
+      "@/*": ["./src/*"],
+      "@clickflow/ui": ["../../packages/ui/src/index.ts"],
+      "@clickflow/ui/*": ["../../packages/ui/src/*"],
+      "@clickflow/core/*": ["../../packages/core/src/*"]
+    },
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["src/**/*", "../../packages/core/src/**/*", "../../packages/ui/src/**/*", "wxt.config.ts", ".wxt/wxt.d.ts"]
+}

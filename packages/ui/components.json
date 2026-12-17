@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/global.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "@clickflow/ui/components",
+    "utils": "@clickflow/ui/common/lib/cn",
+    "hooks": "@clickflow/ui/common/hooks",
+    "ui": "@clickflow/ui/components/ui"
+  },
+  "iconLibrary": "lucide"
+}

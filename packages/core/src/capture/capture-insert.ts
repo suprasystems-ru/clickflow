@@ -1,0 +1,7 @@
+export interface CaptureInsert {
+  insertTargetGuideId: string;
+  insertAtIndex: number;
+  afterStep: number;
+  timelineAnchorMs?: number;
+  timelineOriginMs?: number;
+}
