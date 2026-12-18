@@ -6,9 +6,15 @@ const findExistingStepIds = vi.fn();
 
 vi.mock('@/core/guides/service', () => ({
   saveTranscript: (...args: unknown[]) => saveTranscript(...args),
+  clearLiveTranscripts: vi.fn().mockResolvedValue(undefined),
+  appendLiveTranscript: vi.fn().mockResolvedValue(undefined),
+  getTranscripts: vi.fn().mockResolvedValue([]),
   applyNarrationToSteps: (...args: unknown[]) => applyNarrationToSteps(...args),
   findExistingStepIds: (...args: unknown[]) => findExistingStepIds(...args),
-  getStepsForGuide: vi.fn(),
+  getStepsForGuide: vi.fn().mockResolvedValue([]),
+  deleteSteps: vi.fn().mockResolvedValue(undefined),
+  insertBlock: vi.fn().mockResolvedValue('b1'),
+  updateStepDescription: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('@/core/capture/voice/deferred-descriptions', () => ({ discardDeferred: vi.fn() }));

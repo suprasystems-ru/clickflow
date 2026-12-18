@@ -50,6 +50,12 @@ const getStepsForGuide = vi.fn();
 
 vi.mock('@/core/guides/service', () => ({
   saveTranscript: vi.fn().mockResolvedValue(undefined),
+  clearLiveTranscripts: vi.fn().mockResolvedValue(undefined),
+  appendLiveTranscript: vi.fn().mockResolvedValue(undefined),
+  getTranscripts: vi.fn().mockResolvedValue([]),
+  deleteSteps: vi.fn().mockResolvedValue(undefined),
+  insertBlock: vi.fn().mockResolvedValue('b1'),
+  updateStepDescription: vi.fn().mockResolvedValue(undefined),
   applyNarrationToSteps: vi.fn().mockResolvedValue(undefined),
   findExistingStepIds: vi.fn().mockResolvedValue([]),
   getStepsForGuide: (...args: unknown[]) => getStepsForGuide(...args),

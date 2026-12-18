@@ -1,5 +1,5 @@
 import { generateText } from 'ai';
-import { DEFAULT_PII_PRESETS, PII_PRESET_LABELS, type PiiPresetKey, piiPatternsFor } from '@/core/blur/patterns';
+import { DEFAULT_PRESETS, PRESET_LABELS, type PresetKey, patternsFor } from '@/core/blur/patterns';
 import { localStorage } from '@/core/env';
 import { logger } from '@/core/logger';
 import { createModel } from './provider';
@@ -29,14 +29,14 @@ export async function filterPersonalDataSlots(texts: string[]): Promise<string[]
   if (unique.length === 0) return [];
 
   const stored = await localStorage.get(['blurPresets']).catch(() => ({ blurPresets: undefined }));
-  const presets: Record<PiiPresetKey, boolean> = {
-    ...DEFAULT_PII_PRESETS,
-    ...((stored.blurPresets as Partial<Record<PiiPresetKey, boolean>> | undefined) ?? {}),
+  const presets: Record<PresetKey, boolean> = {
+    ...DEFAULT_PRESETS,
+    ...((stored.blurPresets as Partial<Record<PresetKey, boolean>> | undefined) ?? {}),
   };
-  const enabledKeys = (Object.keys(presets) as PiiPresetKey[]).filter((k) => presets[k]);
+  const enabledKeys = (Object.keys(presets) as PresetKey[]).filter((k) => presets[k]);
   if (enabledKeys.length === 0) return [];
 
-  const regexes = piiPatternsFor(enabledKeys);
+  const regexes = patternsFor(enabledKeys);
   const regexMatches: string[] = [];
   const remaining: string[] = [];
   for (const text of unique) {
@@ -51,7 +51,7 @@ export async function filterPersonalDataSlots(texts: string[]): Promise<string[]
   }
   if (remaining.length === 0) return [...new Set(regexMatches)];
 
-  const categoriesList = enabledKeys.map((k) => `- ${PII_PRESET_LABELS[k]}`).join('\n');
+  const categoriesList = enabledKeys.map((k) => `- ${PRESET_LABELS[k]}`).join('\n');
   const systemPrompt = `Ты эксперт по защите персональных данных и коммерческой тайны (152-ФЗ / GDPR).
 Перед тобой список УНИКАЛЬНЫХ текстовых фрагментов, собранных со всего экрана веб-приложения.
 Определи, какие из этих фрагментов относятся к следующим включенным категориям:

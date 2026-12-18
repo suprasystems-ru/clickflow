@@ -19,12 +19,16 @@ export async function injectContentScript(tabId: number): Promise<void> {
   }
 }
 
-export async function showNotificationOnTab(tabId: number): Promise<void> {
+async function showNotificationOnTab(tabId: number): Promise<void> {
   try {
     await sendMessageToTab(tabId, { type: TabMessage.SHOW_NOTIFICATION });
   } catch (err) {
     logger.warn('showNotificationOnTab failed', err);
   }
+}
+
+export function showNotificationOnTabInBackground(tabId: number): void {
+  void showNotificationOnTab(tabId);
 }
 
 async function attachCapture(tabId: number, guideId: string): Promise<void> {

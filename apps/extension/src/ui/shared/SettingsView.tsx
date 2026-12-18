@@ -1,10 +1,11 @@
-import { DEFAULT_PII_PRESETS, PII_PRESET_LABELS, type PiiPresetKey } from '@clickflow/core/blur/patterns';
+import { DEFAULT_PRESETS, PRESET_LABELS, type PresetKey } from '@clickflow/core/blur/patterns';
 import { i18n } from '@clickflow/core/env';
 import {
   AiSettings,
   AppearanceSettings,
   BrandingSettings,
   NarrationSettings,
+  OcrSettings,
   SavedBadge,
   Select,
   SelectContent,
@@ -38,12 +39,12 @@ export function SettingsView({ onBack, layout = 'column' }: SettingsViewProps) {
   const [recordKeys, setRecordKeys] = useState(false);
   const [recordTyping, setRecordTyping] = useState(true);
   const [recordingCard, setRecordingCard] = useState(false);
-  const [blurPresets, setBlurPresets] = useState<Record<PiiPresetKey, boolean>>(DEFAULT_PII_PRESETS);
+  const [blurPresets, setBlurPresets] = useState<Record<PresetKey, boolean>>(DEFAULT_PRESETS);
 
   useEffect(() => {
     localStorage.get(['blurPresets', 'recordKeys', 'recordTyping', 'recordingCard']).then((result) => {
       if (result.blurPresets) {
-        setBlurPresets({ ...DEFAULT_PII_PRESETS, ...(result.blurPresets as Partial<Record<PiiPresetKey, boolean>>) });
+        setBlurPresets({ ...DEFAULT_PRESETS, ...(result.blurPresets as Partial<Record<PresetKey, boolean>>) });
       }
       setRecordKeys(result.recordKeys === true);
       setRecordTyping(result.recordTyping !== false);
@@ -83,20 +84,21 @@ export function SettingsView({ onBack, layout = 'column' }: SettingsViewProps) {
           onRequestAccess={import.meta.env.BROWSER !== 'firefox' ? requestMicrophoneAccess : undefined}
           liveMeter
         />
+        <OcrSettings onChange={queue} />
       </>
     ),
     branding: <BrandingSettings onChange={queue} />,
     'smart-blur': (
       <SettingsCard icon={EyeOff} title={i18n.t('settings.smartBlur')} className="space-y-1 [&>*:first-child]:mb-2">
-        {(Object.keys(PII_PRESET_LABELS) as PiiPresetKey[]).map((key, i, arr) => (
+        {(Object.keys(PRESET_LABELS) as PresetKey[]).map((key, i, arr) => (
           <div
             key={key}
             className={`flex items-center justify-between py-2 ${i < arr.length - 1 ? 'border-b border-secondary' : ''}`}
           >
-            <span className="text-[11px] font-semibold text-foreground">{PII_PRESET_LABELS[key]}</span>
+            <span className="text-[11px] font-semibold text-foreground">{PRESET_LABELS[key]}</span>
             <Switch
               checked={Boolean(blurPresets[key])}
-              label={PII_PRESET_LABELS[key]}
+              label={PRESET_LABELS[key]}
               onChange={(on) =>
                 setBlurPresets((prev) => {
                   const next = { ...prev, [key]: on };

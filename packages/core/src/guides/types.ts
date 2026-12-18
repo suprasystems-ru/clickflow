@@ -1,3 +1,4 @@
+import type { OcrBackend } from '@/core/blur/ocr-pii/types';
 import type { CustomPrompts } from '@/core/capture/ai/custom-prompts';
 import type { AIApiKeys, AiChoice, ApiKeys, ServerHeader } from '@/core/capture/ai/keys';
 import type { AIProtocol } from '@/core/capture/ai/models';
@@ -96,6 +97,13 @@ export interface Settings {
   voiceServerModel: string;
   voiceServerUrl: string;
   voiceCustomDictionary: string;
+  ocrPiiUrl: string;
+  ocrPiiBackend: OcrBackend;
+  ocrPiiLanguage: string;
+  ocrPiiTessdataPath: string;
+  ocrPiiServerUrl: string;
+  ocrPiiCacheDir: string;
+  ocrPiiPiiModelDir: string;
   whisperModel: string;
   voiceLanguage: string;
   voiceoverProvider: VoiceoverProviderKey;
@@ -169,6 +177,7 @@ export interface GuideTranscript {
   epochMs: number;
   createdAt: number;
   lines: TranscriptLine[];
+  live?: boolean;
 }
 
 export interface GuideMerge {

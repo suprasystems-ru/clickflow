@@ -2,6 +2,7 @@ import { synthesizeStepNarration } from '@/core/capture/ai/synthesize-step-narra
 import { blobToBase64 } from '@/core/export/utils';
 import {
   applyNarrationToSteps,
+  clearLiveTranscripts,
   findExistingStepIds,
   getGuide,
   getScreenshotsForSteps,
@@ -47,10 +48,19 @@ async function polishNarratedSteps(updates: readonly NarrationUpdate[]): Promise
   }
 }
 
-export async function applyNarrationResult(guideId: string, result: NarrationResult): Promise<NarrationUpdate[]> {
+export async function applyNarrationResult(
+  guideId: string,
+  result: NarrationResult,
+  final = false,
+): Promise<NarrationUpdate[]> {
   await saveTranscript(guideId, result.transcript).catch((error: unknown) =>
     logger.warn('voice: the transcript could not be stored', error),
   );
+  if (final && result.transcript.lines.length > 0) {
+    await clearLiveTranscripts(guideId).catch((error: unknown) =>
+      logger.warn('voice: live transcript lines could not be cleared', error),
+    );
+  }
   if (result.introText) {
     try {
       const guide = await getGuide(guideId);

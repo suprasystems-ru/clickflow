@@ -1,19 +1,12 @@
 import { Button } from '@clickflow/ui';
 import { Camera, FileText, Folder, FolderOpen, HardDrive, Loader2, Mic, RefreshCw, Trash2, Video } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  type DiskRecordingFolder,
-  deleteDiskRecordingItem,
-  getDiskRecordingFileUrl,
-  listDiskRecordings,
-  openRecordingsFolder,
-} from '@/lib/whisper-service-client';
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} Б`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} МБ`;
-}
+import { deleteDiskRecordingItem } from '@/lib/whisper-service/delete-disk-recording-item';
+import type { DiskRecordingFolder } from '@/lib/whisper-service/disk-recording-folder';
+import { getDiskRecordingFileUrl } from '@/lib/whisper-service/get-disk-recording-file-url';
+import { listDiskRecordings } from '@/lib/whisper-service/list-disk-recordings';
+import { openRecordingsFolder } from '@/lib/whisper-service/open-recordings-folder';
+import { formatBytes } from '../lib/format-bytes';
 
 export function DiskRecordingsBrowser() {
   const [folders, setFolders] = useState<DiskRecordingFolder[]>([]);

@@ -1,7 +1,4 @@
-export const MASCOT_VIEW_BOX = '20 50 160 120';
-export const MASCOT_ASPECT = 120 / 160;
-
-export const MASCOT_BODY = { x: 30, y: 95, width: 140, height: 68, rx: 5 };
+﻿export const MASCOT_BODY = { x: 30, y: 95, width: 140, height: 68, rx: 5 };
 export const MASCOT_SEAM = { x: 30, y: 93, width: 140, height: 3 };
 export const MASCOT_CROWN = 'M30 95 L30 80 Q30 60, 100 60 Q170 60, 170 80 L170 95 Z';
 export const MASCOT_CROWN_SPLIT = 'M30 95 L170 60 L170 95 Z';

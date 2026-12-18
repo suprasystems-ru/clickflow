@@ -7,13 +7,18 @@ import {
 } from '../voice/voice-message';
 import { answered } from './answered';
 
-export function startVoiceCapture(deviceId?: string, timelineShiftMs = 0): Promise<VoiceStartResponse> {
+export function startVoiceCapture(
+  deviceId?: string,
+  timelineShiftMs = 0,
+  guideId?: string,
+): Promise<VoiceStartResponse> {
   return answered<VoiceStartResponse>(
     voiceMessage<VoiceStartRequest>({
       type: VoiceMessage.VOICE_START,
       target: VOICE_OFFSCREEN_TARGET,
       deviceId,
       timelineShiftMs,
+      ...(guideId ? { guideId } : {}),
     }),
     { started: false, reason: 'unsupported', error: 'No microphone host is available' },
   );

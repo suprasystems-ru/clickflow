@@ -12,8 +12,6 @@ export type PresetKey =
   | 'secretKey'
   | 'address';
 
-export type PiiPresetKey = PresetKey;
-
 export const PRESET_LABELS: Record<PresetKey, string> = {
   email: 'Электронная почта',
   phone: 'Телефоны',
@@ -29,8 +27,6 @@ export const PRESET_LABELS: Record<PresetKey, string> = {
   address: 'Почтовый адрес',
 };
 
-export const PII_PRESET_LABELS: Record<PiiPresetKey, string> = PRESET_LABELS;
-
 export const DEFAULT_PRESETS: Record<PresetKey, boolean> = {
   email: true,
   phone: true,
@@ -45,8 +41,6 @@ export const DEFAULT_PRESETS: Record<PresetKey, boolean> = {
   secretKey: true,
   address: true,
 };
-
-export const DEFAULT_PII_PRESETS: Record<PiiPresetKey, boolean> = DEFAULT_PRESETS;
 
 const OCTET = String.raw`(?:25[0-5]|2[0-4]\d|[01]\d\d|\d\d?)`;
 const GAP = String.raw`[\s.-]?`;
@@ -86,8 +80,6 @@ export function patternsFor(kinds: readonly PresetKey[]): RegExp[] {
     .filter((kind) => kind in SHAPES)
     .map((kind) => new RegExp(SHAPES[kind].source, SHAPES[kind].caseless ? 'gi' : 'g'));
 }
-
-export const piiPatternsFor = patternsFor;
 
 export interface TextSpan {
   start: number;

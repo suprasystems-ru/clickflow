@@ -1,14 +1,14 @@
-import type { CaptureInsert } from '@clickflow/core/capture/capture-insert';
+﻿import type { CaptureInsert } from '@clickflow/core/capture/capture-insert';
 import { AppFrame, GuidePage, LibraryContent, SearchModal, TooltipProvider, useRoute } from '@clickflow/ui';
 import { useState } from 'react';
 import { browser } from '#imports';
 import { startRecordingInTab } from '@/capture/start-recording-in-tab';
 import { openSidebar } from '@/lib/browser-api/open-sidebar';
 import { sendMessage } from '@/lib/messaging';
+import { CaptureTabDialog } from '@/ui/shared/components/CaptureTabDialog';
 import { useCardOnIcon } from '@/ui/shared/hooks/use-card-on-icon';
 import { useRecordingCard } from '@/ui/shared/hooks/use-recording-card';
 import { BackgroundVoiceNotice } from './components/BackgroundVoiceNotice';
-import { CaptureTabDialog } from './components/CaptureTabDialog';
 import { DiskRecordingsBrowser } from './components/DiskRecordingsBrowser';
 
 export function FullViewApp() {

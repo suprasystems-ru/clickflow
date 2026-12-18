@@ -23,6 +23,7 @@ interface StartRecordingData {
 interface StartRecordingResponse {
   guideId: string;
   timelineOriginMs?: number;
+  resumed?: boolean;
 }
 
 interface StopRecordingData {

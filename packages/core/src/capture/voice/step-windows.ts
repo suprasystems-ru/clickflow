@@ -1,8 +1,8 @@
 import { absoluteSeconds, type StepWindow } from './types';
 
 const MS_PER_S = 1000;
-export const SPEECH_ANTICIPATION_SECONDS = 1.5;
-export const INTRO_THRESHOLD_SECONDS = 3.0;
+const SPEECH_ANTICIPATION_SECONDS = 1.5;
+const INTRO_THRESHOLD_SECONDS = 3.0;
 
 export interface StepMark {
   stepId: string;

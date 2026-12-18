@@ -52,6 +52,7 @@ export function createVoiceHost(): VoiceHost {
   const slicer = new NarrationSlicer();
   const audioEpoch = { current: null as number | null };
   let timelineShiftMs = 0;
+  let currentGuideId: string | null = null;
 
   const streamer = new LiveSpeechStreamer(
     (seg) => {
@@ -65,6 +66,19 @@ export function createVoiceHost(): VoiceHost {
           epochMs: seg.epochMs,
         }),
       );
+      if (currentGuideId !== null) {
+        emit(
+          voiceMessage<VoiceLiveSegmentEvent>({
+            type: VoiceMessage.VOICE_LIVE_SEGMENT,
+            target: VOICE_BACKGROUND_TARGET,
+            text: seg.text,
+            start: seg.start,
+            end: seg.end,
+            epochMs: seg.epochMs,
+            guideId: currentGuideId,
+          }),
+        );
+      }
     },
     () => audioEpoch.current,
   );
@@ -92,7 +106,11 @@ export function createVoiceHost(): VoiceHost {
     onFrame: (frame) => {
       streamer.sendFrame(frame);
     },
-    onStreamEnded: () => reportStreamEnded(),
+    onStreamEnded: () => {
+      streamer.stop();
+      if (recorder.recording) recorder.release();
+      reportStreamEnded();
+    },
   });
 
   function reportStreamEnded(): void {
@@ -138,6 +156,7 @@ export function createVoiceHost(): VoiceHost {
     try {
       slicer.reset();
       timelineShiftMs = request.timelineShiftMs ?? 0;
+      currentGuideId = request.guideId ?? null;
       audioEpoch.current = null;
       const stream = await recorder.start(request.deviceId);
       streamer.start();
@@ -158,10 +177,16 @@ export function createVoiceHost(): VoiceHost {
     settings: TranscriptionSettings,
   ): Promise<void> {
     pending += 1;
-    const result = await narrateRecording(audio, steps, settings);
-    pending -= 1;
-    retained = null;
-    deliver(guideId, result, true);
+    try {
+      const result = await narrateRecording(audio, steps, settings);
+      deliver(guideId, result, true);
+    } catch (error) {
+      logger.error('voice: final transcription failed', error);
+      deliver(guideId, EMPTY_NARRATION, true);
+    } finally {
+      pending -= 1;
+      retained = null;
+    }
   }
 
   async function handleFlush(request: VoiceFlushRequest): Promise<VoiceFlushResponse> {

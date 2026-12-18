@@ -1,4 +1,10 @@
-import { AI_CREDENTIAL_SETTINGS, type AiSettingsStored, readApiKeys } from '@/core/capture/ai/keys';
+import {
+  AI_CREDENTIAL_SETTINGS,
+  type AiSettingsStored,
+  readApiKeys,
+  requestHeaders,
+  resolveServer,
+} from '@/core/capture/ai/keys';
 import { canTranscribe } from './can-transcribe';
 import type { VoiceProvider } from './transcribe';
 
@@ -14,24 +20,34 @@ export interface ResolvedVoiceApiKey {
 }
 
 export function normalizeVoiceProvider(value: unknown): VoiceProvider {
-  return value === 'groq' || value === 'openai' ? value : 'server';
+  return value === 'groq' || value === 'server' ? value : 'openai';
+}
+
+function trimmed(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function resolveServerVoice(settings: VoiceKeySettings): ResolvedVoiceApiKey {
+  const server = resolveServer(settings);
+  if (server) {
+    if (server.protocol === 'anthropic') return { provider: 'server', apiKey: '' };
+    const headers = requestHeaders(server.headers);
+    return {
+      provider: 'server',
+      apiKey: server.apiKey,
+      baseUrl: server.url,
+      ...(Object.keys(headers).length > 0 ? { headers } : {}),
+    };
+  }
+  const voiceUrl = trimmed(settings.voiceServerUrl);
+  if (!voiceUrl) return { provider: 'server', apiKey: '' };
+  const voiceKey = trimmed(settings.voiceApiKey) || readApiKeys(settings).server || '';
+  return { provider: 'server', apiKey: voiceKey, baseUrl: voiceUrl };
 }
 
 export function resolveVoiceApiKey(settings: VoiceKeySettings): ResolvedVoiceApiKey {
   const provider = normalizeVoiceProvider(settings.voiceProvider);
-  if (provider === 'server') {
-    const rawUrl = typeof settings.voiceServerUrl === 'string' ? settings.voiceServerUrl.trim() : '';
-    const baseUrl = rawUrl || 'http://127.0.0.1:8787/v1';
-    const apiKey =
-      typeof settings.voiceApiKey === 'string' && settings.voiceApiKey.trim()
-        ? settings.voiceApiKey.trim()
-        : 'local-whisper';
-    return {
-      provider: 'server',
-      apiKey,
-      baseUrl,
-    };
-  }
+  if (provider === 'server') return resolveServerVoice(settings);
   return { provider, apiKey: readApiKeys(settings)[provider] ?? '' };
 }
 

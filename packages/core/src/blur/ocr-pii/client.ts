@@ -1,31 +1,16 @@
 import { coreFetch } from '@/core/env';
-import type { OcrPiiHealth, OcrPiiSpan } from './types';
+import type { OcrPiiSpan } from './types';
 
 export const DEFAULT_OCR_PII_URL = 'http://127.0.0.1:8891';
 
-export class OcrPiiUnavailableError extends Error {
-  constructor(message = 'OCR PII service is unavailable') {
-    super(message);
-    this.name = 'OcrPiiUnavailableError';
-  }
-}
-
-export function ocrPiiUrl(baseUrl = DEFAULT_OCR_PII_URL): string {
+export function normalizeOcrPiiUrl(baseUrl = DEFAULT_OCR_PII_URL): string {
   return baseUrl.replace(/\/+$/, '');
 }
 
-export async function checkOcrPiiHealth(baseUrl = DEFAULT_OCR_PII_URL): Promise<OcrPiiHealth | null> {
-  try {
-    const response = await coreFetch(`${ocrPiiUrl(baseUrl)}/health`, { method: 'GET' });
-    if (!response.ok) return null;
-    const body = (await response.json()) as Partial<OcrPiiHealth>;
-    return {
-      status: typeof body.status === 'string' ? body.status : 'unknown',
-      ocr_ready: body.ocr_ready === true,
-      model_ready: body.model_ready === true,
-    };
-  } catch {
-    return null;
+class OcrPiiUnavailableError extends Error {
+  constructor(message = 'OCR PII service is unavailable') {
+    super(message);
+    this.name = 'OcrPiiUnavailableError';
   }
 }
 
@@ -35,7 +20,7 @@ export async function scanOcrPii(
 ): Promise<OcrPiiSpan[]> {
   let response: Response;
   try {
-    response = await coreFetch(`${ocrPiiUrl(options.baseUrl)}/api/pii/scan`, {
+    response = await coreFetch(`${normalizeOcrPiiUrl(options.baseUrl)}/api/pii/scan`, {
       method: 'POST',
       headers: { 'content-type': image.type || 'image/png' },
       body: image,

@@ -56,13 +56,14 @@ import {
   broadcastDetachCaptureAndFlush,
   injectContentScript,
   isInjectableTab,
-  showNotificationOnTab,
+  showNotificationOnTabInBackground,
 } from './tab-manager';
 import {
   abortVoiceNarration,
   canStartNarrationNow,
   getVoiceUpdate,
   registerVoiceListeners,
+  setCaptureStateReader,
   startVoiceNarration,
   stopVoiceNarration,
   turnOffNarration,
@@ -80,7 +81,8 @@ async function startNarrationIfPossible(): Promise<boolean> {
   const actor = getActor();
   if (!canStartNarrationNow(String(actor.getSnapshot().value), getVoiceUpdate().phase)) return false;
   const activeTab = await getActiveTab();
-  await startVoiceNarration(activeTab?.id, actor.getSnapshot().context.timelineShiftMs);
+  const { timelineShiftMs: shift, currentGuideId } = actor.getSnapshot().context;
+  await startVoiceNarration(activeTab?.id, shift, currentGuideId ?? undefined);
   return getVoiceUpdate().phase === 'recording';
 }
 
@@ -93,6 +95,16 @@ async function startRecording(data: {
 }) {
   await waitUntilReady();
   const actor = getActor();
+  const snapshot = actor.getSnapshot();
+  if (snapshot.value === CaptureState.PAUSED) {
+    await resumeFromPause(startNarrationIfPossible);
+    const guideId = actor.getSnapshot().context.currentGuideId;
+    if (guideId) return { guideId, resumed: true };
+  }
+  if (isLive(actor.getSnapshot().value)) {
+    const guideId = actor.getSnapshot().context.currentGuideId;
+    if (guideId) return { guideId };
+  }
   const shiftMs = data.timelineAnchorMs === undefined ? 0 : timelineShiftMs(data.timelineAnchorMs, Date.now());
   actor.send({
     type: 'START_RECORDING',
@@ -107,11 +119,10 @@ async function startRecording(data: {
   await createGuide(guideId, data.insertTargetGuideId !== undefined);
 
   const activeTab = await getActiveTab();
-  if (activeTab?.id) await showNotificationOnTab(activeTab.id);
-
-  await startVoiceNarration(activeTab?.id, shiftMs);
+  if (activeTab?.id) showNotificationOnTabInBackground(activeTab.id);
 
   await broadcastAttachCapture(guideId);
+  await startVoiceNarration(activeTab?.id, shiftMs, guideId);
   return { guideId, ...(data.timelineOriginMs === undefined ? {} : { timelineOriginMs: data.timelineOriginMs }) };
 }
 
@@ -197,6 +208,7 @@ export default defineBackground(async () => {
       .catch(() => openSidebar());
   });
   initActor().catch(initActorFallback);
+  setCaptureStateReader(() => String(getActor().getSnapshot().value));
   cancelSession();
   registerNavigationListeners();
   registerVoiceListeners(startNarrationIfPossible);

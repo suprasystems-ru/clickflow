@@ -26,12 +26,10 @@ import {
   type VoiceLiveSegmentEvent,
   VoiceMessage,
 } from '@/lib/voice/voice-message';
-import {
-  checkWhisperHealth,
-  launchWhisperNative,
-  openRecordingsFolder,
-  type WhisperHealth,
-} from '@/lib/whisper-service-client';
+import { checkWhisperHealth } from '@/lib/whisper-service/check-whisper-health';
+import { launchWhisperNative } from '@/lib/whisper-service/launch-whisper-native';
+import { openRecordingsFolder } from '@/lib/whisper-service/open-recordings-folder';
+import type { WhisperHealth } from '@/lib/whisper-service/whisper-health';
 import { MicToggle } from './MicToggle';
 import { VoiceStatus } from './VoiceStatus';
 

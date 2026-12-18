@@ -6,6 +6,7 @@ import {
   ApiKeysSettings,
   BrandingSettings,
   NarrationSettings,
+  OcrSettings,
   Segmented,
   StarOnGithubCard,
   Switch,
@@ -123,6 +124,7 @@ export function SettingsPanel({ onSaved, startOnKeys = false }: { onSaved: () =>
                 onOpenKeys={() => setSection('api-keys')}
                 onChange={onSaved}
               />
+              <OcrSettings onChange={onSaved} />
             </>
           )}
 

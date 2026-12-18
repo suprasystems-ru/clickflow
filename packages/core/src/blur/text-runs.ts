@@ -2,7 +2,7 @@ const SKIP_PARENTS = 'input, textarea, select, option, script, style, noscript, 
 const BLOCK_SELECTOR =
   'p, div, li, td, th, dd, dt, h1, h2, h3, h4, h5, h6, blockquote, figcaption, legend, pre, summary, button, label';
 
-export interface TextRunNode {
+interface TextRunNode {
   node: Text;
   start: number;
   end: number;

@@ -43,7 +43,7 @@ import {
   Play,
   Sparkles,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { i18n } from '#imports';
 import { actionSteps, isBlock, stepNumbers } from '@/core/guides/blocks';
 import { getGuide, getTranscripts, onGuidesChanged } from '@/core/guides/service';
@@ -55,11 +55,9 @@ import { focusWindow } from '@/lib/browser-api/focus-window';
 import { getExtensionURL } from '@/lib/browser-api/get-extension-url';
 import { queryTabs } from '@/lib/browser-api/query-tabs';
 import { updateTab } from '@/lib/browser-api/update-tab';
-import {
-  createInstructionFolderNative,
-  openRecordingsFolder,
-  saveInstructionAssetNative,
-} from '@/lib/whisper-service-client';
+import { createInstructionFolderNative } from '@/lib/whisper-service/create-instruction-folder-native';
+import { openRecordingsFolder } from '@/lib/whisper-service/open-recordings-folder';
+import { saveInstructionAssetNative } from '@/lib/whisper-service/save-instruction-asset-native';
 
 interface GuideEditorProps {
   guideId: string;
@@ -96,17 +94,20 @@ export function GuideEditor({ guideId, onBack, onContinue }: GuideEditorProps) {
     setData(result);
   }, []);
 
+  const transcriptSeq = useRef(0);
+
   const loadTranscripts = useCallback(async () => {
+    const ticket = ++transcriptSeq.current;
     try {
       const rows = await getTranscripts(guideId);
-      setRawTranscripts(rows);
       const guide = await getGuide(guideId);
+      if (ticket !== transcriptSeq.current) return;
+      setRawTranscripts(rows);
       setTimelineLines(
         mergeTranscripts(rows, timelineOriginMs(guide?.guide.createdAt ?? 0, rows, guide?.steps[0]?.timestamp)),
       );
     } catch {
-      setRawTranscripts([]);
-      setTimelineLines([]);
+      return;
     }
   }, [guideId]);
 

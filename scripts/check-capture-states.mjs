@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const MACHINE = 'packages/core/src/capture/machine.ts';
 const STATE = /['"`](IDLE|ARMED|RECORDING|PAUSED)['"`]/;
@@ -7,7 +7,7 @@ const SKIP = /__tests__|\.test\.tsx?$/;
 
 const files = execFileSync('git', ['ls-files', '*.ts', '*.tsx'], { encoding: 'utf8' })
   .split('\n')
-  .filter((file) => file && file !== MACHINE && !SKIP.test(file));
+  .filter((file) => file && file !== MACHINE && !SKIP.test(file) && existsSync(file));
 
 const problems = files.flatMap((file) =>
   readFileSync(file, 'utf8')

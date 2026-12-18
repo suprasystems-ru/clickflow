@@ -11,7 +11,7 @@ import { readAiCredentials } from '@clickflow/core/capture/ai/read-ai-credential
 import type { CaptureInsert } from '@clickflow/core/capture/capture-insert';
 import { continueInsert } from '@clickflow/core/capture/continue-recording';
 import { materializeSpeechBlocks } from '@clickflow/core/capture/voice/materialize-speech-blocks';
-import { i18n } from '@clickflow/core/env';
+import { i18n, localStorage } from '@clickflow/core/env';
 import { exportGuideAsDOCX } from '@clickflow/core/export/docx-export';
 import { downloadBlob, downloadText } from '@clickflow/core/export/download';
 import { blobToBase64, formatDate } from '@clickflow/core/export/utils';
@@ -153,20 +153,23 @@ export function GuideContent({
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const [synthesisStatus, setSynthesisStatus] = useState<string | null>(null);
 
+  const transcriptSeq = useRef(0);
+
   const loadTranscripts = useCallback(async () => {
+    const ticket = ++transcriptSeq.current;
     try {
       const rows = await getTranscripts(guideId);
-      setRawTranscripts(rows);
       const guide = await getGuide(guideId);
+      if (ticket !== transcriptSeq.current) return;
       const merged = mergeTranscripts(
         rows,
         timelineOriginMs(guide?.guide.createdAt ?? 0, rows, guide?.steps[0]?.timestamp),
       );
+      setRawTranscripts(rows);
       setTimelineLines(merged);
       setHasTranscript(merged.length > 0);
     } catch {
-      setRawTranscripts([]);
-      setTimelineLines([]);
+      return;
     }
   }, [guideId, setHasTranscript]);
 
@@ -360,7 +363,10 @@ export function GuideContent({
       let blurredCount = 0;
 
       try {
-        const ocr = await scanGuideWithOcrPii(data.screenshots.values());
+        const stored = await localStorage.get(['ocrPiiUrl'] as never);
+        const baseUrl =
+          typeof stored.ocrPiiUrl === 'string' && stored.ocrPiiUrl.trim() ? stored.ocrPiiUrl.trim() : undefined;
+        const ocr = await scanGuideWithOcrPii(data.screenshots.values(), { baseUrl });
         for (const edit of ocr.edits) pendingById.set(edit.id, edit.edits);
         blurredCount += ocr.matched;
       } catch (err) {

@@ -71,8 +71,10 @@
       },
       "apps/desktop": {
         "entry": [
+          "src/main/index.ts",
           "src/preload/*.ts",
-          "src/renderer/*.html",
+          "src/renderer/*.{ts,tsx}",
+          "src/renderer/overlay.tsx",
           "scripts/*.{ts,mjs,cjs}"
         ],
         "project": [

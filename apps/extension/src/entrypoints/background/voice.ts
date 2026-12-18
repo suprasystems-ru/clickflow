@@ -12,7 +12,7 @@ import { readVoiceSettings } from '@/core/capture/voice/read-voice-settings';
 import { transcriptionBlocker } from '@/core/capture/voice/transcription-blocker';
 import type { VoicePhase } from '@/core/capture/voice/voice-update';
 import { localStorage } from '@/core/env';
-import { getStepsForGuide } from '@/core/guides/service';
+import { appendLiveTranscript, getStepsForGuide } from '@/core/guides/service';
 import { onMessage as onRuntimeMessage } from '@/lib/browser-api/on-message';
 import { abortVoiceCapture } from '@/lib/offscreen/abort-voice-capture';
 import { closeVoiceHost } from '@/lib/offscreen/close-voice-host';
@@ -37,6 +37,7 @@ import {
   type VoiceErrorEvent,
   type VoiceEvent,
   type VoiceHandoffEvent,
+  type VoiceLiveSegmentEvent,
   VoiceMessage,
   type VoicePermissionResultEvent,
   type VoiceResultEvent,
@@ -77,6 +78,16 @@ export function takeNarrated(guideId: string): string[] {
 }
 
 let phase: PanelVoiceUpdate = { type: 'VOICE_UPDATE', phase: 'idle' };
+let captureStateReader: () => string = () => CaptureState.IDLE;
+
+export function setCaptureStateReader(reader: () => string): void {
+  captureStateReader = reader;
+}
+
+function captureIsLive(): boolean {
+  const state = captureStateReader();
+  return state === CaptureState.RECORDING || state === CaptureState.PAUSED;
+}
 
 export function getVoiceUpdate(): PanelVoiceUpdate {
   return phase;
@@ -156,6 +167,7 @@ async function beginVoiceCapture(
   microphoneId: string | undefined,
   tabId: number | undefined,
   timelineShiftMs: number,
+  guideId?: string,
 ): Promise<void> {
   if (!(await ensureVoiceHost())) {
     report({ phase: 'error', reason: 'unsupported', error: 'The offscreen document could not be created' });
@@ -172,7 +184,7 @@ async function beginVoiceCapture(
     return;
   }
 
-  const started = await startVoiceCapture(microphoneId, timelineShiftMs);
+  const started = await startVoiceCapture(microphoneId, timelineShiftMs, guideId);
   if (started.started) {
     logger.info('voice: narration recording started', started);
     report({ phase: 'recording' });
@@ -215,7 +227,7 @@ export function permissionOutcome(state: 'granted' | 'denied', voicePhase: Voice
   return state === 'granted' ? 'start' : 'report-denied';
 }
 
-export async function startVoiceNarration(tabId?: number, timelineShiftMs = 0): Promise<void> {
+export async function startVoiceNarration(tabId?: number, timelineShiftMs = 0, guideId?: string): Promise<void> {
   if (!supportsVoice()) {
     logger.warn('voice: no microphone host available in this browser, recording without narration');
     return;
@@ -231,7 +243,7 @@ export async function startVoiceNarration(tabId?: number, timelineShiftMs = 0): 
       report({ phase: 'error', reason: blocker, error: 'Transcription is not configured' });
       return;
     }
-    await withTimeout(beginVoiceCapture(microphoneId, tabId, timelineShiftMs), START_TIMEOUT_MS);
+    await withTimeout(beginVoiceCapture(microphoneId, tabId, timelineShiftMs, guideId), START_TIMEOUT_MS);
   } catch (error) {
     logger.error('voice: narration could not be started', error);
     report({ phase: 'error', reason: 'unknown', error: String(error) });
@@ -361,7 +373,7 @@ export async function applyNarration(
 ): Promise<void> {
   try {
     if (hasUnscoredLines(result)) unscoredGuides.add(guideId);
-    const updates = await applyNarrationResult(guideId, result);
+    const updates = await applyNarrationResult(guideId, result, final);
     recordNarrated(
       guideId,
       updates.map((update) => update.stepId),
@@ -382,9 +394,20 @@ export async function applyNarration(
   } finally {
     if (final) {
       releaseTranscription(guideId);
-      await closeVoiceHostIfIdle();
+      if (!captureIsLive()) await closeVoiceHostIfIdle();
     }
   }
+}
+
+function handleLiveSegment(event: VoiceLiveSegmentEvent): void {
+  if (phase.phase !== 'recording' || !event.guideId) return;
+  void appendLiveTranscript(event.guideId, event.epochMs ?? Date.now(), {
+    start: event.start,
+    end: event.end,
+    text: event.text,
+    stepId: null,
+    rejectReason: null,
+  }).catch((error: unknown) => logger.warn('voice: live transcript line could not be stored', error));
 }
 
 function handleVoiceError(event: VoiceErrorEvent): void {
@@ -450,6 +473,9 @@ export function registerVoiceListeners(onMicrophoneGranted?: () => Promise<unkno
         return undefined;
       case VoiceMessage.VOICE_EPOCH:
         logger.debug('voice: audio epoch', event.audioEpochMs);
+        return undefined;
+      case VoiceMessage.VOICE_LIVE_SEGMENT:
+        handleLiveSegment(event);
         return undefined;
       default:
         return undefined;

@@ -63,6 +63,10 @@ export const copySteps: GuideStore['copySteps'] = (...args) => store.copySteps(.
 export const importGuide: GuideStore['importGuide'] = (...args) => store.importGuide(...args);
 export const saveTranscript: GuideStore['saveTranscript'] = (...args) => store.saveTranscript(...args);
 export const getTranscripts: GuideStore['getTranscripts'] = (...args) => store.getTranscripts(...args);
+export const appendLiveTranscript: GuideStore['appendLiveTranscript'] = (...args) =>
+  store.appendLiveTranscript(...args);
+export const clearLiveTranscripts: GuideStore['clearLiveTranscripts'] = (...args) =>
+  store.clearLiveTranscripts(...args);
 export const hasTranscript: GuideStore['hasTranscript'] = (...args) => store.hasTranscript(...args);
 export const deleteTranscripts: GuideStore['deleteTranscripts'] = (...args) => store.deleteTranscripts(...args);
 export const addTranscriptLineToStep: GuideStore['addTranscriptLineToStep'] = (...args) =>

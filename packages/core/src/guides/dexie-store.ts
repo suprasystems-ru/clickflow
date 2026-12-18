@@ -1,6 +1,6 @@
 import { buildFallbackDescription } from '@/core/capture/step-description';
 import type { NarrationUpdate } from '@/core/capture/voice/narration-updates';
-import type { NarrationTranscript } from '@/core/capture/voice/types';
+import type { NarrationTranscript, TranscriptLine } from '@/core/capture/voice/types';
 import { client, i18n } from '@/core/env';
 import type { ScreenshotEdits } from '@/core/screenshot/types';
 import type { ParsedBundle } from '@/core/transfer/parse';
@@ -487,17 +487,72 @@ async function resolveTranscriptOwner(guideId: string, transcript: NarrationTran
   return owner && (await db.guides.get(owner)) ? owner : null;
 }
 
+async function pruneLiveLines(owner: string, transcript: NarrationTranscript): Promise<void> {
+  const rows = await db.transcripts.where('guideId').equals(owner).toArray();
+  const liveRows = rows.filter((row) => row.live === true);
+  if (liveRows.length === 0) return;
+  const saved = transcript.lines.map((line) => ({
+    start: transcript.epochMs + line.start * 1000,
+    end: transcript.epochMs + line.end * 1000,
+  }));
+  for (const row of liveRows) {
+    const kept = row.lines.filter((line) => {
+      const mid = row.epochMs + ((line.start + line.end) / 2) * 1000;
+      return !saved.some((range) => mid >= range.start && mid <= range.end);
+    });
+    if (kept.length === row.lines.length) continue;
+    if (kept.length === 0) await db.transcripts.delete(row.id);
+    else await db.transcripts.update(row.id, { lines: kept });
+  }
+}
+
 async function saveTranscript(guideId: string, transcript: NarrationTranscript): Promise<void> {
   if (transcript.lines.length === 0) return;
   const owner = await resolveTranscriptOwner(guideId, transcript);
   if (!owner) return;
-  await db.transcripts.add({
-    id: crypto.randomUUID(),
-    guideId: owner,
-    epochMs: transcript.epochMs,
-    createdAt: Date.now(),
-    lines: transcript.lines,
+  await db.transaction('rw', db.transcripts, async () => {
+    await pruneLiveLines(owner, transcript);
+    await db.transcripts.add({
+      id: crypto.randomUUID(),
+      guideId: owner,
+      epochMs: transcript.epochMs,
+      createdAt: Date.now(),
+      lines: transcript.lines,
+    });
   });
+  notifyGuidesChanged({ type: 'mutated' });
+}
+
+async function appendLiveTranscript(guideId: string, epochMs: number, segment: TranscriptLine): Promise<void> {
+  if (!(await db.guides.get(guideId))) return;
+  const id = `live:${guideId}:${epochMs}`;
+  await db.transaction('rw', db.transcripts, async () => {
+    const row = await db.transcripts.get(id);
+    const lines = row ? [...row.lines] : [];
+    const duplicate = lines.some((line) => line.text === segment.text && Math.abs(line.start - segment.start) < 0.5);
+    if (duplicate) return;
+    lines.push(segment);
+    if (row) {
+      await db.transcripts.update(id, { lines });
+    } else {
+      await db.transcripts.add({
+        id,
+        guideId,
+        epochMs,
+        createdAt: Date.now(),
+        lines,
+        live: true,
+      });
+    }
+  });
+  notifyGuidesChanged({ type: 'mutated' });
+}
+
+async function clearLiveTranscripts(guideId: string): Promise<void> {
+  const rows = await db.transcripts.where('guideId').equals(guideId).toArray();
+  const ids = rows.filter((row) => row.live === true).map((row) => row.id);
+  if (ids.length === 0) return;
+  await db.transcripts.bulkDelete(ids);
   notifyGuidesChanged({ type: 'mutated' });
 }
 
@@ -1000,6 +1055,8 @@ export const dexieStore = {
   importGuide,
   saveTranscript,
   getTranscripts,
+  appendLiveTranscript,
+  clearLiveTranscripts,
   hasTranscript,
   deleteTranscripts,
   addTranscriptLineToStep,

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NarrationResult } from '../types';
 
 vi.mock('@/core/guides/service', () => ({
+  clearLiveTranscripts: vi.fn(async () => undefined),
   saveTranscript: vi.fn(async () => {
     throw new Error('quota');
   }),

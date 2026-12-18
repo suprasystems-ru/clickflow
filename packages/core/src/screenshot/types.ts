@@ -22,7 +22,7 @@ export const MAX_TARGET_ARROW_LENGTH_CM = 5;
 
 export const TARGET_ARROW_KEYS = ['targetArrow', 'targetArrowColor', 'targetArrowLength'] as const;
 
-export type TargetColorSource = 'settings' | 'user';
+type TargetColorSource = 'settings' | 'user';
 
 export interface ClickTarget extends ScreenshotBounds {
   border: TargetBorder;

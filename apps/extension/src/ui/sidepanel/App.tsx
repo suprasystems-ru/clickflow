@@ -5,6 +5,7 @@ import { AlertCircle, Folder, Globe, LayoutDashboard, Loader2, Play, Search, Set
 import { useCallback, useEffect, useState } from 'react';
 import { browser, i18n } from '#imports';
 import { isRecordableUrl } from '@/capture/recordable-tabs';
+import { startRecordingInTab } from '@/capture/start-recording-in-tab';
 import type { CaptureInsert } from '@/core/capture/capture-insert';
 import { continueInsert } from '@/core/capture/continue-recording';
 import { CaptureState, type PauseReason } from '@/core/capture/machine';
@@ -22,13 +23,12 @@ import { getVoiceStatus } from '@/lib/offscreen/get-voice-status';
 import { openGuideInFullview } from '@/lib/open-guide-in-fullview';
 import { connectToBackground } from '@/lib/port/connect-to-background';
 import type { PanelAiUpdate, PanelVoiceUpdate } from '@/lib/port/types';
-import {
-  checkWhisperHealth,
-  exportAllGuideAssetsToDisk,
-  launchWhisperNative,
-  openRecordingsFolder,
-  type WhisperHealth,
-} from '@/lib/whisper-service-client';
+import { checkWhisperHealth } from '@/lib/whisper-service/check-whisper-health';
+import { exportAllGuideAssetsToDisk } from '@/lib/whisper-service/export-all-guide-assets-to-disk';
+import { launchWhisperNative } from '@/lib/whisper-service/launch-whisper-native';
+import { openRecordingsFolder } from '@/lib/whisper-service/open-recordings-folder';
+import type { WhisperHealth } from '@/lib/whisper-service/whisper-health';
+import { CaptureTabDialog } from '@/ui/shared/components/CaptureTabDialog';
 import { SettingsView } from '@/ui/shared/SettingsView';
 import { GuideEditor } from './GuideEditor';
 import { GuideMeCompletion } from './GuideMeCompletion';
@@ -56,6 +56,7 @@ export function App() {
   const [pauseReason, setPauseReason] = useState<PauseReason | null>(null);
   const [whisperStatus, setWhisperStatus] = useState<WhisperHealth>({ status: 'offline' });
   const [isLaunchingWhisper, setIsLaunchingWhisper] = useState(false);
+  const [pendingCapture, setPendingCapture] = useState<{ insert?: CaptureInsert } | null>(null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -192,14 +193,12 @@ export function App() {
 
   const handleStartRecording = useCallback(() => startRecording(), [startRecording]);
 
-  const handleContinueGuide = useCallback(
-    async (guideId: string) => {
-      const data = await getGuide(guideId);
-      if (!data) return;
-      await startRecording(continueInsert(data.guide, data.steps, await getTranscripts(guideId)));
-    },
-    [startRecording],
-  );
+  const handleContinueGuide = useCallback(async (guideId: string) => {
+    const data = await getGuide(guideId);
+    if (!data) return;
+    const insert = continueInsert(data.guide, data.steps, await getTranscripts(guideId));
+    setPendingCapture({ insert });
+  }, []);
 
   const handleStopRecording = useCallback(async () => {
     try {
@@ -417,6 +416,16 @@ export function App() {
   return (
     <TooltipProvider>
       {renderView()}
+      <CaptureTabDialog
+        open={pendingCapture !== null}
+        inserting={pendingCapture?.insert !== undefined}
+        onCancel={() => setPendingCapture(null)}
+        onStart={(tabId) => {
+          const target = pendingCapture;
+          setPendingCapture(null);
+          if (target) void startRecordingInTab(tabId, target.insert);
+        }}
+      />
       {import.meta.env.BROWSER !== 'firefox' && view.name !== 'recording' && (
         <VoiceNotice
           update={voice}

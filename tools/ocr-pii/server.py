@@ -1,9 +1,9 @@
 """Local OCR + PII NER service for ClickFlow.
 
-The service does not modify the companion Photon_OCR application. It reuses
-LiteParse with the OCRia-nano backend (when installed in the configured
-LiteParse cache) and the open ``newmean-ai/pii-small`` ONNX model for text
-NER, plus a small regex layer for structured identifiers.
+The service does not modify any companion application. It reuses LiteParse
+with a configurable OCR backend (OCRia-nano, Tesseract or an external HTTP
+OCR server) and the open newmean-ai/pii-small ONNX model for text NER, plus a
+small regex layer for structured identifiers.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import os
 import re
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import onnxruntime as ort
@@ -25,21 +25,16 @@ from pydantic import BaseModel
 from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_MODEL_DIR = Path(os.environ.get("PII_MODEL_DIR", str(ROOT / "models" / "pii-small")))
-DEFAULT_LITEPARSE_CACHE = Path(os.environ.get("LITEPARSE_CACHE_DIR", str(Path.home() / ".cache" / "clickflow" / "liteparse")))
-
-REGEX_PATTERNS: dict[str, re.Pattern[str]] = {
-    "EMAIL": re.compile(r"\b[\w.%+-]+@[a-z\d.-]+\.[a-z]{2,}\b", re.IGNORECASE),
-    "PHONE": re.compile(
-        r"(?:\+\d{1,3}[\s.-]?\(?\d{2,5}\)?[\s.-]?\d{3,4}[\s.-]?\d{2,4}[\s.-]?\d{0,4}"
-        r"|\b8[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2})"
-    ),
-    "INN": re.compile(r"(?<!\d)\d{10}(?:\d{2})?(?!\d)"),
-    "KPP": re.compile(r"(?<!\w)\d{4}[\dA-Z]{2}\d{3}(?!\w)"),
-    "IP": re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"),
-    "CARD": re.compile(r"\b\d(?:[ -]?\d){12,18}\b"),
-    "SECRET": re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})\b"),
-}
+OCR_BACKENDS = ("ocria-nano", "tesseract", "server")
+OCRIA_LICENSE = (
+    "OCRia-nano is distributed under the OCRia-nano-1 Model License "
+    "(LlamaIndex, Inc.), based on the AI Pubs Open RAIL-M License v0.1 "
+    "with use-based restrictions (Attachment A). It is not an MIT/OSI "
+    "licence. By downloading the model you accept its terms; the LICENSE "
+    "file is stored alongside the model files."
+)
+PII_LICENSE = "newmean-ai/pii-small is distributed under the Apache-2.0 license."
+LICENSE_NOTICE = f"{OCRIA_LICENSE} {PII_LICENSE}"
 
 
 class Span(BaseModel):
@@ -54,6 +49,92 @@ class Span(BaseModel):
 
 class ScanResponse(BaseModel):
     spans: list[Span]
+
+
+class AppConfig(BaseModel):
+    backend: Literal["ocria-nano", "tesseract", "server"] = "ocria-nano"
+    language: str = "rus+eng"
+    tessdata_path: str = ""
+    server_url: str = ""
+    cache_dir: str = ""
+    pii_model_dir: str = ""
+
+
+class ConfigPatch(BaseModel):
+    backend: Literal["ocria-nano", "tesseract", "server"] | None = None
+    language: str | None = None
+    tessdata_path: str | None = None
+    server_url: str | None = None
+    cache_dir: str | None = None
+    pii_model_dir: str | None = None
+
+
+class PullRequest(BaseModel):
+    spec: str = "ocria-nano"
+    from_dir: str | None = None
+    accept_license: bool = False
+
+
+def _default_cache_dir() -> str:
+    explicit = os.environ.get("OCR_PII_CACHE_DIR")
+    if explicit:
+        return explicit
+    legacy = os.environ.get("LITEPARSE_CACHE_DIR")
+    if legacy:
+        path = Path(legacy)
+        return str(path.parent if path.name == "liteparse" else path)
+    return str(Path.home() / ".cache" / "clickflow")
+
+
+def _default_config() -> AppConfig:
+    return AppConfig(
+        backend=os.environ.get("OCR_PII_BACKEND", "ocria-nano"),
+        language=os.environ.get("OCR_PII_LANGUAGE", "rus+eng"),
+        tessdata_path=os.environ.get("OCR_PII_TESSDATA_PATH", ""),
+        server_url=os.environ.get("OCR_PII_OCR_SERVER_URL", ""),
+        cache_dir=_default_cache_dir(),
+        pii_model_dir=os.environ.get("PII_MODEL_DIR", str(ROOT / "models" / "pii-small")),
+    )
+
+
+def _config_path() -> Path:
+    return Path(os.environ.get("OCR_PII_CONFIG", str(ROOT / "config.json")))
+
+
+def load_config() -> AppConfig:
+    config = _default_config()
+    path = _config_path()
+    if path.exists():
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(stored, dict):
+                config = config.model_copy(update={k: v for k, v in stored.items() if k in AppConfig.model_fields})
+        except Exception:
+            pass
+    if config.backend not in OCR_BACKENDS:
+        config.backend = "ocria-nano"
+    return config
+
+
+def save_config(config: AppConfig) -> None:
+    try:
+        _config_path().write_text(config.model_dump_json(indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
+REGEX_PATTERNS: dict[str, re.Pattern[str]] = {
+    "EMAIL": re.compile(r"\b[\w.%+-]+@[a-z\d.-]+\.[a-z]{2,}\b", re.IGNORECASE),
+    "PHONE": re.compile(
+        r"(?:\+\d{1,3}[\s.-]?\(?\d{2,5}\)?[\s.-]?\d{3,4}[\s.-]?\d{2,4}[\s.-]?\d{0,4}"
+        r"|\b8[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2})"
+    ),
+    "INN": re.compile(r"(?<!\d)\d{10}(?:\d{2})?(?!\d)"),
+    "KPP": re.compile(r"(?<!\w)\d{4}[\dA-Z]{2}\d{3}(?!\w)"),
+    "IP": re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"),
+    "CARD": re.compile(r"\b\d(?:[ -]?\d){12,18}\b"),
+    "SECRET": re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})\b"),
+}
 
 
 class _Entity:
@@ -75,28 +156,58 @@ def _merge_entities(entities: list[_Entity]) -> list[_Entity]:
     return merged
 
 
+def _apply_cache_env(cache_dir: str) -> None:
+    if not cache_dir:
+        return
+    root = Path(cache_dir)
+    os.environ["LOCALAPPDATA"] = str(root)
+    os.environ["LITEPARSE_CACHE_DIR"] = str(root / "liteparse")
+    if os.name != "nt":
+        os.environ["XDG_CACHE_HOME"] = str(root)
+
+
 class PiiOcrEngine:
-    def __init__(self, model_dir: Path = DEFAULT_MODEL_DIR, liteparse_cache: Path = DEFAULT_LITEPARSE_CACHE) -> None:
-        self.model_dir = model_dir
-        self.liteparse_cache = liteparse_cache
-        os.environ["LITEPARSE_CACHE_DIR"] = str(liteparse_cache)
-        os.environ["LOCALAPPDATA"] = str(liteparse_cache.parent)
+    def __init__(self, config: AppConfig | None = None) -> None:
+        self.config = config or load_config()
         self._lock = threading.Lock()
         self._parser: Any = None
         self._tokenizer: Any = None
         self._session: Any = None
         self._labels: list[str] = []
+        self._model_dir = Path(self.config.pii_model_dir)
+        _apply_cache_env(self.config.cache_dir)
         self._load_model()
 
+    @property
+    def model_dir(self) -> Path:
+        return self._model_dir
+
+    @property
+    def cache_dir(self) -> str:
+        return self.config.cache_dir
+
+    def apply_config(self, config: AppConfig) -> None:
+        previous_model_dir = self._model_dir
+        self.config = config
+        _apply_cache_env(config.cache_dir)
+        self._parser = None
+        self._model_dir = Path(config.pii_model_dir)
+        if self._model_dir != previous_model_dir or self._session is None:
+            self._session = None
+            self._tokenizer = None
+            self._labels = []
+            self._load_model()
+
     def _load_model(self) -> None:
-        if not (self.model_dir / "onnx" / "model_q4.onnx").exists():
+        model_dir = Path(self.config.pii_model_dir)
+        if not (model_dir / "onnx" / "model_q4.onnx").exists():
             return
-        tokenizer = Tokenizer.from_file(str(self.model_dir / "tokenizer.json"))
+        tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
         self._tokenizer = tokenizer.compile() if hasattr(tokenizer, "compile") else tokenizer
-        config = json.loads((self.model_dir / "config.json").read_text(encoding="utf-8"))
+        config = json.loads((model_dir / "config.json").read_text(encoding="utf-8"))
         self._labels = [config["id2label"][str(i)] for i in range(len(config["id2label"]))]
         self._session = ort.InferenceSession(
-            str(self.model_dir / "onnx" / "model_q4.onnx"),
+            str(model_dir / "onnx" / "model_q4.onnx"),
             providers=["CPUExecutionProvider"],
         )
 
@@ -104,27 +215,70 @@ class PiiOcrEngine:
     def model_ready(self) -> bool:
         return self._session is not None
 
+    def installed_models(self) -> list[dict[str, Any]]:
+        try:
+            from liteparse import models
+        except Exception:
+            return []
+        try:
+            return [
+                {"name": item.name, "version": item.version or "", "path": item.path, "complete": bool(item.complete)}
+                for item in models.list()
+            ]
+        except Exception:
+            return []
+
+    def model_installed(self, name: str = "ocria-nano") -> bool:
+        return any(item["name"] == name and item["complete"] for item in self.installed_models())
+
     @property
     def ocr_ready(self) -> bool:
         try:
             from liteparse import LiteParse  # noqa: F401
         except Exception:
             return False
+        if self.config.backend == "ocria-nano":
+            return self.model_installed("ocria-nano")
+        if self.config.backend == "server":
+            return bool(self.config.server_url.strip())
         return True
+
+    def _create_parser(self) -> Any:
+        from liteparse import LiteParse
+
+        common: dict[str, Any] = {
+            "output_format": "json",
+            "emit_word_boxes": True,
+            "dpi": 72,
+            "quiet": True,
+            "num_workers": 1,
+        }
+        if self.config.backend == "server":
+            return LiteParse(
+                ocr_server_url=self.config.server_url.strip(),
+                ocr_language=self.config.language or None,
+                **common,
+            )
+        if self.config.backend == "tesseract":
+            return LiteParse(
+                ocr_backend="tesseract",
+                ocr_language=self.config.language or None,
+                tessdata_path=self.config.tessdata_path or None,
+                **common,
+            )
+        return LiteParse(ocr_backend="ocria-nano", **common)
 
     def _get_parser(self) -> Any:
         if self._parser is None:
-            from liteparse import LiteParse
-
-            self._parser = LiteParse(
-                ocr_backend="ocria-nano",
-                output_format="json",
-                emit_word_boxes=True,
-                dpi=72,
-                quiet=True,
-                num_workers=1,
-            )
+            self._parser = self._create_parser()
         return self._parser
+
+    def pull_model(self, spec: str, from_dir: str | None = None) -> str:
+        from liteparse import models
+
+        path = models.pull(spec, from_dir=from_dir or None, quiet=True)
+        self._parser = None
+        return str(path)
 
     def _token_spans(self, text: str, encoding: Any) -> list[tuple[int, int]]:
         offsets = getattr(encoding, "offsets", None)
@@ -175,10 +329,9 @@ class PiiOcrEngine:
                 current = _Entity(start, end, label[2:])
             elif label.startswith("I-") and current is not None and current.label == label[2:]:
                 current.end = max(current.end, end)
-            else:
-                if current is not None:
-                    entities.append(current)
-                    current = None
+            elif current is not None:
+                entities.append(current)
+                current = None
         if current is not None:
             entities.append(current)
         return [entity for entity in entities if entity.end > entity.start]
@@ -192,13 +345,6 @@ class PiiOcrEngine:
 
     @staticmethod
     def _entity_rect(item: Any, entity: _Entity, page_width: float) -> tuple[float, float, float, float]:
-        """Return a page-space rectangle for one entity.
-
-        OCRia word boxes are the closest match when a line has real word
-        segmentation. When the OCR returns one box for the whole line (the
-        common case for short UI labels), using that box avoids clipping
-        characters at the end of a partially classified token.
-        """
         words = list(getattr(item, "words", []) or [])
         text = item.text or ""
         if len(words) > 1 and text:
@@ -221,9 +367,6 @@ class PiiOcrEngine:
                 right = max(float(word.x + word.width) for word in matched)
                 bottom = max(float(word.y + word.height) for word in matched)
                 return left, top, max(1.0, right - left), max(1.0, bottom - top)
-        # OCRia often returns one word box for a whole line and may clip the
-        # tail of long lines. Map the entity span proportionally and add a
-        # safety margin to the right so the last characters stay covered.
         length = max(1, len(text))
         x0 = float(item.x) + float(item.width) * entity.start / length
         x1 = float(item.x) + float(item.width) * entity.end / length
@@ -265,7 +408,7 @@ class PiiOcrEngine:
 
 
 engine = PiiOcrEngine()
-app = FastAPI(title="ClickFlow OCR PII Service", version="1.0.0")
+app = FastAPI(title="ClickFlow OCR PII Service", version="1.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -275,14 +418,64 @@ app.add_middleware(
 )
 
 
+def _health_payload() -> dict[str, Any]:
+    config = engine.config
+    models = engine.installed_models()
+    ocr_ready = engine.ocr_ready
+    model_ready = engine.model_ready
+    return {
+        "status": "ok" if model_ready and ocr_ready else "degraded",
+        "ocr_ready": ocr_ready,
+        "model_ready": model_ready,
+        "ocr_backend": config.backend,
+        "ocr_model_installed": engine.model_installed("ocria-nano"),
+        "ocr_models": models,
+        "model_dir": str(engine.model_dir),
+        "liteparse_cache": str(engine.cache_dir),
+        "license_notice": LICENSE_NOTICE,
+        "config": config.model_dump(),
+    }
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
+    return _health_payload()
+
+
+@app.get("/api/ocr/config")
+def get_config() -> dict[str, Any]:
+    config = engine.config
+    return {**config.model_dump(), "license_notice": LICENSE_NOTICE}
+
+
+@app.post("/api/ocr/config")
+def update_config(patch: ConfigPatch) -> dict[str, Any]:
+    merged = engine.config.model_copy(update={k: v for k, v in patch.model_dump(exclude_none=True).items()})
+    if merged.backend == "server" and not merged.server_url.strip():
+        raise HTTPException(status_code=400, detail="ocr_server_url is required for the server backend")
+    with engine._lock:
+        engine.apply_config(merged)
+    save_config(merged)
+    return {**merged.model_dump(), "license_notice": LICENSE_NOTICE}
+
+
+@app.get("/api/ocr/models")
+def list_models() -> dict[str, Any]:
+    return {"models": engine.installed_models(), "license_notice": LICENSE_NOTICE}
+
+
+@app.post("/api/ocr/models/pull")
+def pull_model(request: PullRequest) -> dict[str, Any]:
+    if not request.accept_license:
+        raise HTTPException(status_code=400, detail=LICENSE_NOTICE)
+    try:
+        installed = engine.pull_model(request.spec, request.from_dir)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     return {
-        "status": "ok" if engine.model_ready and engine.ocr_ready else "degraded",
-        "ocr_ready": engine.ocr_ready,
-        "model_ready": engine.model_ready,
-        "model_dir": str(engine.model_dir),
-        "liteparse_cache": str(engine.liteparse_cache),
+        "installed": installed,
+        "models": engine.installed_models(),
+        "license_notice": LICENSE_NOTICE,
     }
 
 

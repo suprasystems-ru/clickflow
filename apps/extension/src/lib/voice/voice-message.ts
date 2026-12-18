@@ -40,6 +40,7 @@ export interface VoiceStartRequest extends VoiceEnvelope {
   target: typeof VOICE_OFFSCREEN_TARGET;
   deviceId?: string;
   timelineShiftMs?: number;
+  guideId?: string;
 }
 
 export type VoiceStartResponse =
@@ -162,11 +163,12 @@ export interface VoicePermissionResultEvent extends VoiceEnvelope {
 
 export interface VoiceLiveSegmentEvent extends VoiceEnvelope {
   type: typeof VoiceMessage.VOICE_LIVE_SEGMENT;
-  target: typeof VOICE_SIDEPANEL_TARGET;
+  target: typeof VOICE_SIDEPANEL_TARGET | typeof VOICE_BACKGROUND_TARGET;
   text: string;
   start: number;
   end: number;
   epochMs: number | null;
+  guideId?: string;
 }
 
 export type VoiceRequest =

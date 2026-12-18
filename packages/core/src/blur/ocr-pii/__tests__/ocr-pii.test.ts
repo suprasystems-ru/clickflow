@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { annotationsFromOcrSpans, mergeRedactAnnotations, ocrSpanRect } from '../annotations';
+import { checkOcrPiiHealth, pullOcrModel, saveOcrConfig } from '../api';
 import { scanOcrPii } from '../client';
 import { scanGuideWithOcrPii } from '../scan-guide';
 
@@ -81,5 +82,78 @@ describe('scanGuideWithOcrPii', () => {
     expect(result.edits).toHaveLength(1);
     expect(result.edits[0]!.edits.annotations).toHaveLength(1);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('OCR model configuration API', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockReset();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads the service health including the active backend', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 'ok',
+          ocr_ready: true,
+          model_ready: true,
+          ocr_backend: 'tesseract',
+          ocr_model_installed: false,
+        }),
+        {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        },
+      ),
+    );
+    await expect(checkOcrPiiHealth('http://127.0.0.1:8891/')).resolves.toMatchObject({
+      status: 'ok',
+      ocr_backend: 'tesseract',
+      ocr_model_installed: false,
+    });
+  });
+
+  it('returns null when the service is offline', async () => {
+    fetchMock.mockRejectedValue(new Error('connection refused'));
+    await expect(checkOcrPiiHealth()).resolves.toBeNull();
+  });
+
+  it('sends the backend, paths and language to the service', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          backend: 'tesseract',
+          language: 'rus',
+          tessdata_path: 'C:/tessdata',
+          server_url: '',
+          cache_dir: 'C:/cache',
+          pii_model_dir: 'C:/pii',
+        }),
+        {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        },
+      ),
+    );
+    await expect(
+      saveOcrConfig('http://127.0.0.1:8891', { backend: 'tesseract', tessdata_path: 'C:/tessdata', language: 'rus' }),
+    ).resolves.toMatchObject({ backend: 'tesseract' });
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({ backend: 'tesseract', tessdata_path: 'C:/tessdata' });
+  });
+
+  it('requires the explicit licence confirmation before pulling a model', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ installed: 'C:/models/ocria-nano', models: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    await pullOcrModel('http://127.0.0.1:8891', { acceptLicense: true });
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({ spec: 'ocria-nano', accept_license: true });
   });
 });
