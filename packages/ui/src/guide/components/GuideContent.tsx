@@ -1,3 +1,4 @@
+import { scanGuideWithOcrPii } from '@clickflow/core/blur/ocr-pii/scan-guide';
 import { applyGuideSynthesis } from '@clickflow/core/capture/ai/apply-guide-synthesis';
 import { filterPersonalDataSlots } from '@clickflow/core/capture/ai/filter-personal-data';
 import {
@@ -353,51 +354,62 @@ export function GuideContent({
   const handleAutoBlurPii = async () => {
     if (!data || data.steps.length === 0) return;
     setIsBlurringPii(true);
-    setSynthesisStatus('Сканирование текстовых слотов и поиск персональных данных через ИИ...');
+    setSynthesisStatus('Сканирование скриншотов (OCR + PII)...');
     try {
+      const pendingById = new Map<string, ScreenshotEdits>();
+      let blurredCount = 0;
+
+      try {
+        const ocr = await scanGuideWithOcrPii(data.screenshots.values());
+        for (const edit of ocr.edits) pendingById.set(edit.id, edit.edits);
+        blurredCount += ocr.matched;
+      } catch (err) {
+        logger.warn('OCR PII scan unavailable, using text slots only', err);
+      }
+
       const allTexts: string[] = [];
       for (const screenshot of data.screenshots.values()) {
         for (const slot of screenshot.edits?.textSlots ?? []) {
           allTexts.push(slot.text);
         }
       }
-      if (allTexts.length === 0) {
-        setSynthesisStatus('На скриншотах нет сохраненных текстовых слотов (доступно для новых записей).');
+      if (allTexts.length > 0) {
+        try {
+          const piiStrings = await filterPersonalDataSlots(allTexts);
+          const piiList = piiStrings.filter(Boolean);
+          if (piiList.length > 0) {
+            for (const screenshot of data.screenshots.values()) {
+              const slots = screenshot.edits?.textSlots ?? [];
+              const matched = slots.filter((slot) => textMatchesPii(slot.text, piiList));
+              if (matched.length === 0) continue;
+
+              const baseEdits = pendingById.get(screenshot.id) ?? screenshot.edits;
+              const existing = baseEdits?.annotations ?? [];
+              const nextAnnotations = [
+                ...existing,
+                ...matched.map((slot) => ({
+                  id: crypto.randomUUID(),
+                  type: 'redact' as const,
+                  style: 'blur' as const,
+                  ...redactRectForSlot(slot, screenshot),
+                })),
+              ];
+              pendingById.set(screenshot.id, { ...baseEdits, annotations: nextAnnotations });
+              blurredCount += matched.length;
+            }
+          }
+        } catch (err) {
+          logger.warn('Text slot PII filter unavailable', err);
+        }
+      }
+
+      if (pendingById.size === 0) {
+        setSynthesisStatus('Персональные данные не обнаружены.');
         setTimeout(() => setSynthesisStatus(null), 3500);
         return;
       }
 
-      const piiStrings = await filterPersonalDataSlots(allTexts);
-      if (piiStrings.length === 0) {
-        setSynthesisStatus('Персональные данные (ФИО, телефоны, email) не обнаружены.');
-        setTimeout(() => setSynthesisStatus(null), 3000);
-        return;
-      }
-
-      const piiList = piiStrings.filter(Boolean);
-      let blurredCount = 0;
-      const pending: { id: string; edits: ScreenshotEdits }[] = [];
-
-      for (const screenshot of data.screenshots.values()) {
-        const slots = screenshot.edits?.textSlots ?? [];
-        const matched = slots.filter((slot) => textMatchesPii(slot.text, piiList));
-        if (matched.length === 0) continue;
-
-        const existing = screenshot.edits?.annotations ?? [];
-        const nextAnnotations = [
-          ...existing,
-          ...matched.map((slot) => ({
-            id: crypto.randomUUID(),
-            type: 'redact' as const,
-            style: 'blur' as const,
-            ...redactRectForSlot(slot, screenshot),
-          })),
-        ];
-        pending.push({ id: screenshot.id, edits: { ...screenshot.edits, annotations: nextAnnotations } });
-        blurredCount += matched.length;
-      }
-
-      await updateScreenshotEditsBatch(pending);
+      await updateScreenshotEditsBatch([...pendingById].map(([id, edits]) => ({ id, edits })));
 
       await loadGuide();
       setSynthesisStatus(`🛡️ Заблюрено фрагментов с персональными данными: ${blurredCount}`);

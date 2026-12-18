@@ -12,3 +12,5 @@ mockups/
 public/transformers/
 apps/*/out/
 apps/*/dist/
+tools/ocr-pii/models/
+tools/ocr-pii/__pycache__/

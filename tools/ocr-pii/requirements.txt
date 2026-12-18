@@ -1,0 +1,7 @@
+fastapi>=0.110.0
+uvicorn>=0.28.0
+liteparse>=0.1.0
+onnxruntime>=1.17.0
+tokenizers>=0.20.0
+numpy>=1.26.0
+pillow>=10.0.0

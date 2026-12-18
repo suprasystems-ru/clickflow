@@ -27,14 +27,28 @@ export async function showNotificationOnTab(tabId: number): Promise<void> {
   }
 }
 
+async function attachCapture(tabId: number, guideId: string): Promise<void> {
+  const attach = () => sendMessageToTab(tabId, { type: TabMessage.ATTACH_CAPTURE, guideId });
+  try {
+    await attach();
+  } catch {
+    try {
+      await executeScript(tabId, ['/content-scripts/content.js']);
+      await attach();
+    } catch (err) {
+      logger.error('Capture could not attach to tab', tabId, err);
+    }
+  }
+}
+
 export async function broadcastAttachCapture(guideId: string): Promise<void> {
   try {
     const tabs = await queryTabs({});
-    for (const tab of tabs) {
-      if (tab.id && isInjectableTab(tab)) {
-        sendMessageToTab(tab.id, { type: TabMessage.ATTACH_CAPTURE, guideId }).catch(() => {});
-      }
-    }
+    await Promise.all(
+      tabs
+        .filter((tab): tab is typeof tab & { id: number } => tab.id !== undefined && isInjectableTab(tab))
+        .map((tab) => attachCapture(tab.id, guideId)),
+    );
   } catch (err) {
     logger.warn(' broadcastAttachCapture failed', err);
   }
