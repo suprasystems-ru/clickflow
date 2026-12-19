@@ -15,7 +15,8 @@ own key.
 - **Step-by-step capture** — clicks, form input, keyboard shortcuts and navigations become steps
   with screenshots that highlight the element you acted on.
 - **Smart Blur** — masks personal data (emails, phone numbers, card numbers and more) in
-  screenshots, with a manual blur picker for anything custom.
+  screenshots, with a manual blur picker for anything custom and an optional local OCR scan
+  that finds personal data by text and its on-screen position.
 - **AI descriptions (optional)** — bring your own API key and get human-readable step
   descriptions instead of bare action names.
 - **Voice dictation (optional)** — narrate the process while you record; audio is transcribed by
@@ -108,6 +109,15 @@ custom headers. Use **Check key** to validate the connection.
 AI settings also let you choose the output language, enable descriptions for steps and guide
 metadata, and edit the prompts.
 
+### Interface language
+
+The language of ClickFlow's own screens is separate from the AI description language. In the
+desktop app open **Settings → General → Language**; in the extension open **Settings → Appearance →
+Language**. Pick Русский, English or 简体中文 (or keep **Same as the system**); the interface reloads
+in the selected language. In the extension, Русский, English and 简体中文 are directly
+selectable (plus **Same as the system**); the desktop app also lists every other bundled
+translation.
+
 ### Local Whisper transcription (optional)
 
 Voice narration needs a transcription endpoint. You can use OpenAI or Groq Whisper with an API key,
@@ -143,6 +153,70 @@ custom dictionary (terms and product names that Whisper should recognise), and c
 The extension can start the local server itself when the Chrome Native Messaging host is
 registered. The companion `whisper-server` folder is a separate local service and is not required
 if you use an OpenAI-compatible cloud STT provider.
+
+### Local OCR PII scan (optional)
+
+Smart Blur can find personal data in screenshots with a local OCR + NER service in
+`tools/ocr-pii` (FastAPI on `http://127.0.0.1:8891`). It is optional and independent of AI
+descriptions and voice narration. The service is not bundled with the extension: install its
+Python requirements from `tools/ocr-pii/requirements.txt`, download the PII model, choose an OCR
+backend, and start it with `tools/ocr-pii/start.ps1` (or `python tools/ocr-pii/server.py`).
+
+#### How the pipeline works
+
+1. **Settings.** **Settings → AI → OCR settings** stores the service URL, OCR backend, OCR
+   language, `tessdata` path, cache folder and PII model folder, and applies them to the running
+   service through `POST /api/ocr/config`.
+2. **Scan request.** When you run the OCR scan, ClickFlow sends each guide screenshot as PNG bytes
+   to `POST /api/pii/scan` (`packages/core/src/blur/ocr-pii`).
+3. **OCR.** The service parses the image with [LiteParse](https://github.com/run-llama/liteparse)
+   using the selected backend and requests JSON with word boxes (`emit_word_boxes`, 72 DPI, one
+   worker). LiteParse returns lines (`text_items`) and word boxes in page coordinates.
+4. **PII recognition.** For every recognised line, `server.py` runs the Apache-2.0
+   `newmean-ai/pii-small` ONNX token-classification model (labels include PERSON, EMAIL, PHONE,
+   ADDRESS, ID_NUMBER, FINANCIAL, ORG, USERNAME, URL, DATE_OF_BIRTH and SECRET) and a regex layer
+   for structured identifiers (email, phone, INN, KPP, IP address, bank card, API secret).
+   Overlapping entities are merged.
+5. **Geometry.** A detected character span is mapped to the word boxes it intersects, or
+   proportionally to the line box when word boxes are absent, padded by 2 px and scaled from page
+   coordinates to screenshot pixels. The service returns `spans` with `text`, `label`, `x`, `y`,
+   `w`, `h`.
+6. **Blur.** ClickFlow turns each span into a blur (`redact`) annotation, drops duplicates whose
+   overlap is at least 30%, saves the edits on the screenshot, and burns the blur into exported
+   images and `.clickflow` bundles.
+
+#### OCR backend and license
+
+**By default the service uses OCRia-nano, an external model that is not part of this repository.**
+It is downloaded on demand through LiteParse only after you confirm its license
+(`POST /api/ocr/models/pull` with `spec: "ocria-nano"` and `accept_license: true`, or
+`lit models pull ocria-nano`). Without the downloaded model the service reports
+`ocr_ready: false` for this backend.
+
+**OCRia-nano is not under an MIT/OSI license.** The model weights are distributed under the
+**OCRia-nano-1 Model License** (LlamaIndex, Inc.), based on the **AI Pubs Open RAIL-M License
+v0.1** with use-based restrictions in Attachment A. It does not grant unrestricted commercial
+use: organizations above its revenue/funding threshold and competing OCR/document-parsing
+products need a separate commercial license from LlamaIndex. The `LICENSE` file is stored next to
+the downloaded model. If those terms do not fit your use, switch the backend to Tesseract or to
+a compatible HTTP OCR server; the rest of the pipeline stays the same.
+
+#### Compatible OCR engines
+
+The OCR stage only needs line text with bounding boxes (word boxes are optional; without them the
+blur box is estimated from the line box). The PII stage (`pii-small` + regex) is independent of
+which OCR engine produced the text.
+
+| Engine | How to use it | Pipeline changes |
+| --- | --- | --- |
+| **Tesseract** | Built-in LiteParse backend: install Tesseract with `tessdata` for your languages, set `backend: tesseract`, `language` (for example `rus+eng`) and `tessdata_path`. | None (Apache-2.0). |
+| **EasyOCR, PaddleOCR, Surya OCR 2, Indra OCR** | Start a local HTTP OCR server that follows the LiteParse OCR API, then set `backend: server` and `server_url`. LiteParse publishes reference wrappers for these engines in its `ocr/` directory. | None; no `server.py` change. |
+| **Other engines with bounding boxes** (for example RapidOCR, docTR, a Tesseract HTTP wrapper, or a cloud OCR such as Google Vision, Azure AI Vision or AWS Textract) | Wrap the engine in a small HTTP service implementing `POST /ocr` with multipart `file` + `language` returning `{"results": [{"text", "bbox": [x1, y1, x2, y2], "confidence", "words"?}]}`, then use `backend: server`. | A small HTTP adapter, not a pipeline rewrite. Cloud OCR sends screenshots off the machine. |
+| **Line-only or VLM OCR** (TrOCR, GOT-OCR2, MinerU, olmOCR, Qwen-VL-style models) | Usable only if a text detector supplies line/word boxes and an adapter returns them in the same JSON. A model that outputs only plain text or Markdown cannot place blur rectangles. | Needs a detector/adapter; without boxes it cannot be used as-is. |
+| **Text-only or PDF-only extraction** (PyMuPDF text layers, OCR APIs that return one plain-text string) | Not usable for Smart Blur: there are no coordinates to blur. | Requires adding layout/box output or a different engine. |
+
+Replacing the PII model (`pii-small`) is a separate change: keep the same `config.json` BIO labels
+and ONNX/tokenizer interface or update the NER code in `tools/ocr-pii/server.py`.
 
 ### Platform permissions
 
