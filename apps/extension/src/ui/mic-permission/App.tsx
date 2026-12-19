@@ -1,6 +1,6 @@
 import { Check, Mic, MicOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { i18n } from '#imports';
+import { i18n } from '@/lib/i18n';
 import { MICROPHONE, queryState } from './lib/query-state';
 import { report } from './lib/report';
 import { requestMicrophone } from './lib/request-microphone';

@@ -33,6 +33,7 @@ import { sendMessageToTab } from '@/lib/browser-api/send-message-to-tab';
 import { setSidePanelBehavior } from '@/lib/browser-api/set-side-panel-behavior';
 import { toggleSidebar } from '@/lib/browser-api/toggle-sidebar';
 import { updateTab } from '@/lib/browser-api/update-tab';
+import { i18n } from '@/lib/i18n';
 import { onMessage, sendMessage } from '@/lib/messaging';
 import { openGuideInFullview } from '@/lib/open-guide-in-fullview';
 import { broadcastStateToPanel } from '@/lib/port/broadcast-state-to-panel';
@@ -152,6 +153,7 @@ async function stopRecording() {
 
 export default defineBackground(async () => {
   logger.info('Background service worker started');
+  await i18n.ready();
   await migrateLegacyDatabase();
 
   browser.runtime.onInstalled.addListener(async (details) => {

@@ -10,6 +10,7 @@ import { CaptureSession } from '@/capture/session';
 import { showStartNotification } from '@/core/capture/start-notification';
 import { GuideMeController } from '@/guideme/content';
 import { localStorage } from '@/lib/browser-api/local-storage';
+import { i18n } from '@/lib/i18n';
 import { sendMessage } from '@/lib/messaging';
 import { TabMessage } from '@/lib/tab-messages';
 import { CardFrame } from '@/page-ui/card-frame';
@@ -130,6 +131,7 @@ export default defineContentScript({
   runAt: 'document_idle',
 
   main() {
+    void i18n.ready();
     document.dispatchEvent(new CustomEvent(CLEANUP_EVENT));
 
     const blurManager = new BlurManager();

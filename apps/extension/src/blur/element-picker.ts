@@ -1,10 +1,10 @@
-import { i18n } from '#imports';
 import { REDACT_ATTR } from '@/core/blur/redactor';
 import { PICKED_CLASS } from '@/core/blur/styles';
 import { isClickFlowElement } from '@/core/capture/dom/element-utils';
 import { createOverlayRoot } from '@/core/capture/dom/overlay-root';
 import { svgElement } from '@/core/capture/dom/svg-element';
 import { HoverRing } from '@/lib/hover-ring';
+import { i18n } from '@/lib/i18n';
 import { followTheme } from '@/page-ui/follow-theme';
 
 const RING_COLOR = '#7C3AED';

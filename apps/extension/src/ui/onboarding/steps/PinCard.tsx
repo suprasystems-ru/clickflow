@@ -1,9 +1,9 @@
 import { DemoCursor, MascotIcon } from '@clickflow/ui';
 import { Pin, Puzzle } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { i18n } from '#imports';
 import { isPinnedToToolbar } from '@/lib/browser-api/is-pinned-to-toolbar';
 import { puzzleIconOffset } from '@/lib/browser-api/puzzle-icon-offset';
+import { i18n } from '@/lib/i18n';
 
 const POLL_MS = 1500;
 const ARROW_HALF = 8;

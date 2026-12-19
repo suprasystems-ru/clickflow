@@ -18,6 +18,7 @@ export interface UiEnv {
     describeGuide(guideId: string): Promise<GenerateGuideDescriptionResponse>;
   };
   appIconUrl?(id: string): string | null;
+  relocalise?: () => void;
 }
 
 let current: UiEnv | null = null;
@@ -42,4 +43,10 @@ export const ai: UiEnv['ai'] = {
 
 export const appIcons = {
   url: (id: string): string | null => current?.appIconUrl?.(id) ?? null,
+};
+
+export const relocalise = {
+  run: (): void => {
+    current?.relocalise?.();
+  },
 };

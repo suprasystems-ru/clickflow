@@ -1,12 +1,13 @@
 import { logger } from '@clickflow/core/logger';
 import { MicButton } from '@clickflow/ui';
 import { useCallback, useEffect, useState } from 'react';
-import { browser, i18n } from '#imports';
+import { browser } from '#imports';
 import { resolveVoiceApiKey, VOICE_KEY_SETTINGS } from '@/core/capture/voice/api-key';
 import { micToggleState } from '@/core/capture/voice/mic-toggle-state';
 import { type TranscriptionBlocker, transcriptionBlocker } from '@/core/capture/voice/transcription-blocker';
 import { getActiveTab } from '@/lib/browser-api/get-active-tab';
 import { localStorage } from '@/lib/browser-api/local-storage';
+import { i18n } from '@/lib/i18n';
 import { sendMessage } from '@/lib/messaging';
 import { openMicPermissionPage } from '@/lib/offscreen/open-mic-permission-page';
 import { microphoneGranted } from './lib/microphone-granted';

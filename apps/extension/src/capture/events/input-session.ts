@@ -1,5 +1,4 @@
 import { logger } from '@clickflow/core/logger';
-import { i18n } from '#imports';
 import { collectVisibleTextSlots } from '@/capture/dom/collect-text-slots';
 import { extractDOMContext } from '@/core/capture/dom/context';
 import { extractElementMeta, type FrozenRect, freezeRect } from '@/core/capture/dom/element-meta';
@@ -8,6 +7,7 @@ import { locateFrame, placeInTab } from '@/core/capture/dom/frame-placement';
 import type { CaptureSink } from '@/core/capture/sink';
 import { buildFallbackDescription } from '@/core/capture/step-description';
 import { typedTitle } from '@/core/capture/typed-title';
+import { i18n } from '@/lib/i18n';
 
 export class InputSession {
   stepId: string | null = null;

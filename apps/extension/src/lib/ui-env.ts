@@ -10,4 +10,5 @@ configureUi({
     rewriteSelection: (text, instruction) => sendMessage('rewriteSelection', { text, instruction }),
     describeGuide: (guideId) => sendMessage('generateGuideDescription', { guideId }),
   },
+  relocalise: () => window.location.reload(),
 });

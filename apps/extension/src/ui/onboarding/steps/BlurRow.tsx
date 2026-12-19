@@ -1,8 +1,8 @@
 import { OnboardingRow, Switch } from '@clickflow/ui';
 import { useEffect, useState } from 'react';
-import { i18n } from '#imports';
 import { DEFAULT_PRESETS, PRESET_LABELS, type PresetKey } from '@/core/blur/patterns';
 import { localStorage } from '@/lib/browser-api/local-storage';
+import { i18n } from '@/lib/i18n';
 import { BlurPicture } from './BlurPicture';
 
 const PRESET_I18N: Record<PresetKey, string> = {

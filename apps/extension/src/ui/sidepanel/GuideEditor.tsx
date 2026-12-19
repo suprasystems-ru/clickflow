@@ -44,7 +44,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { i18n } from '#imports';
 import { actionSteps, isBlock, stepNumbers } from '@/core/guides/blocks';
 import { getGuide, getTranscripts, onGuidesChanged } from '@/core/guides/service';
 import type { Guide, GuideTranscript, Screenshot, Step } from '@/core/guides/types';
@@ -55,6 +54,7 @@ import { focusWindow } from '@/lib/browser-api/focus-window';
 import { getExtensionURL } from '@/lib/browser-api/get-extension-url';
 import { queryTabs } from '@/lib/browser-api/query-tabs';
 import { updateTab } from '@/lib/browser-api/update-tab';
+import { i18n } from '@/lib/i18n';
 import { createInstructionFolderNative } from '@/lib/whisper-service/create-instruction-folder-native';
 import { openRecordingsFolder } from '@/lib/whisper-service/open-recordings-folder';
 import { saveInstructionAssetNative } from '@/lib/whisper-service/save-instruction-asset-native';

@@ -1,7 +1,6 @@
 import { ClickFlowLogo, FaviconImg, formatRelativeTime, Tooltip, TooltipContent, TooltipTrigger } from '@clickflow/ui';
 import { LayoutDashboard, Play, Star, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { i18n } from '#imports';
 import {
   type GuideChangeEvent,
   getGuideDomain,
@@ -11,6 +10,7 @@ import {
   toggleStar,
 } from '@/core/guides/service';
 import type { Guide } from '@/core/guides/types';
+import { i18n } from '@/lib/i18n';
 import { openDashboard } from './lib/open-dashboard';
 
 interface LibraryViewProps {

@@ -10,12 +10,13 @@ import {
 } from '@clickflow/ui';
 import { Camera, EyeOff, Folder, Loader2, Mic, Pause, Play, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { browser, i18n } from '#imports';
+import { browser } from '#imports';
 import type { PauseReason } from '@/core/capture/machine';
 import { deleteStep, getGuide, getScreenshotsForSteps, getStepsForGuide } from '@/core/guides/service';
 import type { Screenshot, Step } from '@/core/guides/types';
 import { getActiveTab } from '@/lib/browser-api/get-active-tab';
 import { localStorage } from '@/lib/browser-api/local-storage';
+import { i18n } from '@/lib/i18n';
 import { sendMessage } from '@/lib/messaging';
 import { getVoiceStatus } from '@/lib/offscreen/get-voice-status';
 import type { PanelAiUpdate, PanelVoiceUpdate } from '@/lib/port/types';

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { browser, i18n } from '#imports';
+import { browser } from '#imports';
+import { i18n } from '@/lib/i18n';
 import { isVoiceMessageFor } from '@/lib/voice/is-voice-message-for';
 import { VOICE_SIDEPANEL_TARGET, type VoiceLevelEvent, VoiceMessage } from '@/lib/voice/voice-message';
 import { LEVEL_STALE_MS, type MicActivity, micActivity } from './lib/mic-activity';

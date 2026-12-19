@@ -3,6 +3,7 @@ import { i18n } from '@clickflow/core/env';
 import {
   AiSettings,
   AppearanceSettings,
+  AppLanguageSettings,
   BrandingSettings,
   NarrationSettings,
   OcrSettings,
@@ -146,6 +147,7 @@ export function SettingsView({ onBack, layout = 'column' }: SettingsViewProps) {
     shortcuts: <ShortcutsCard />,
     appearance: (
       <>
+        <AppLanguageSettings />
         <AppearanceSettings />
         <SettingsCard
           icon={SquareStack}

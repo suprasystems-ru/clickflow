@@ -1,8 +1,8 @@
 import { Button, Switch } from '@clickflow/ui';
 import { EyeOff, MousePointer2, X } from 'lucide-react';
 import { type PointerEvent, useRef, useState } from 'react';
-import { i18n } from '#imports';
 import { PRESET_LABELS, type PresetKey } from '@/core/blur/patterns';
+import { i18n } from '@/lib/i18n';
 
 const PRESET_KEYS: PresetKey[] = Object.keys(PRESET_LABELS) as PresetKey[];
 

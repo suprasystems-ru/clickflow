@@ -1,4 +1,4 @@
-﻿export { AiSettings } from './ai/components/AiSettings';
+export { AiSettings } from './ai/components/AiSettings';
 export { ApiKeysSettings } from './ai/components/ApiKeysSettings';
 export { KeyStatusNote } from './ai/components/KeyStatusNote';
 export { SecretInput } from './ai/components/SecretInput';
@@ -6,6 +6,7 @@ export { useApiKeys } from './ai/hooks/use-api-keys';
 export { useKeyCheck } from './ai/hooks/use-key-check';
 export { BrandingSettings } from './branding/components/BrandingSettings';
 export { AppearanceSettings } from './common/components/AppearanceSettings';
+export { AppLanguageSettings } from './common/components/AppLanguageSettings';
 export { ClickFlowLogo } from './common/components/ClickFlowLogo';
 export { FaviconImg } from './common/components/FaviconImg';
 export { LanguageLabel } from './common/components/LanguageLabel';

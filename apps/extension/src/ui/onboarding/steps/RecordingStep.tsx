@@ -1,7 +1,7 @@
 import { OnboardingCard, OnboardingChoice, StepNav, type StepProps } from '@clickflow/ui';
 import { useEffect, useState } from 'react';
-import { i18n } from '#imports';
 import { localStorage } from '@/lib/browser-api/local-storage';
+import { i18n } from '@/lib/i18n';
 import { RecordingPicture } from './RecordingPicture';
 
 export function RecordingStep({ onNext, onBack }: StepProps) {

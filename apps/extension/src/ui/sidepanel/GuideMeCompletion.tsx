@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { i18n } from '#imports';
 import { getStepsForGuide } from '@/core/guides/service';
 import type { Step } from '@/core/guides/types';
+import { i18n } from '@/lib/i18n';
 import { CheckIcon } from './CheckIcon';
 import { CoolMascot } from './CoolMascot';
 

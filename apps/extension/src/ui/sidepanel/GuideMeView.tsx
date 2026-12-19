@@ -2,13 +2,14 @@ import { extractDomain } from '@clickflow/core/guides/domain';
 import { FaviconImg, ScreenshotView } from '@clickflow/ui';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { browser, i18n } from '#imports';
+import { browser } from '#imports';
 import { stepRequiresManual } from '@/core/guideme/manual';
 import type { GuideMeSession } from '@/core/guideme/session';
 import { BLOCKED_KEY, SESSION_KEY } from '@/core/guideme/session';
 import { actionSteps } from '@/core/guides/blocks';
 import { getGuide } from '@/core/guides/service';
 import type { Guide, Screenshot, Step } from '@/core/guides/types';
+import { i18n } from '@/lib/i18n';
 import { sendMessage } from '@/lib/messaging';
 import { ExitConfirmation } from './ExitConfirmation';
 

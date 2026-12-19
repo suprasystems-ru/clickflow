@@ -15,4 +15,5 @@ configureUi({
   },
   appIconUrl: (id) =>
     /^([/\\]|[A-Za-z]:)/.test(id) ? `clickflow-app-icon://icon/?path=${encodeURIComponent(id)}` : null,
+  relocalise: () => window.clickflow.relocalise(),
 });

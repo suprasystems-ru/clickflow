@@ -1,7 +1,10 @@
 import '@/lib/core-env';
 import '@/lib/ui-env';
 import ReactDOM from 'react-dom/client';
+import { i18n } from '@/lib/i18n';
 import { OnboardingApp } from '@/ui/onboarding/App';
 import '@clickflow/ui/global.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<OnboardingApp />);
+void i18n.ready().finally(() => {
+  ReactDOM.createRoot(document.getElementById('root')!).render(<OnboardingApp />);
+});
