@@ -44,6 +44,30 @@ describe('generateEndToEndGuide', () => {
     await localStorage.set({ aiPrompts: {} });
   });
 
+  it('gives up on a model that never answers, so the editor stops spinning', async () => {
+    vi.useFakeTimers();
+    mockGenerateText.mockImplementation(
+      ({ abortSignal }: { abortSignal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          if (abortSignal?.aborted) {
+            reject(new Error('aborted'));
+            return;
+          }
+          abortSignal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+
+    const run = generateEndToEndGuide({ guideTitle: 'Guide', candidates: [], transcripts: [] });
+    const settled = run.then(
+      () => 'resolved' as const,
+      (err: Error) => err.message,
+    );
+
+    await vi.advanceTimersByTimeAsync(600_001);
+    await expect(settled).resolves.toContain('не ответил');
+    vi.useRealTimers();
+  });
+
   it('sends only raw screenshots with timecodes and raw transcript with timecodes', async () => {
     mockGenerateText.mockResolvedValueOnce({
       text: JSON.stringify({

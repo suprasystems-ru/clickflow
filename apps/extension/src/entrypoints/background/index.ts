@@ -15,6 +15,7 @@ import { stepRequiresManual } from '@/core/guideme/manual';
 import { advanceSession, cancelSession, completeSession, getSession, startSession } from '@/core/guideme/session';
 import { actionSteps } from '@/core/guides/blocks';
 import {
+  clearStaleAiPending,
   createGuide,
   deleteStep,
   getScreenshotsForSteps,
@@ -155,6 +156,7 @@ export default defineBackground(async () => {
   logger.info('Background service worker started');
   await i18n.ready();
   await migrateLegacyDatabase();
+  await clearStaleAiPending().catch((err) => logger.error('Stale AI pending cleanup failed', err));
 
   browser.runtime.onInstalled.addListener(async (details) => {
     if (details.reason !== 'install') return;

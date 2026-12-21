@@ -66,6 +66,26 @@ afterEach(async () => {
 });
 
 describe('applyGuideSynthesis', () => {
+  it('clears the pending flag on every step it rewrites, even when the text does not change', async () => {
+    await seedGuide('g1', [
+      makeStep({ id: 's1', description: 'Old step 1', aiPending: true }),
+      makeStep({ id: 's2', description: 'Old step 2', aiPending: true }),
+    ]);
+
+    await applyGuideSynthesis('g1', {
+      title: 'New title',
+      intro: '',
+      summary: '',
+      steps: [
+        { stepId: 's1', description: 'Old step 1', delete: false },
+        { stepId: 's2', description: 'New step 2', delete: false },
+      ],
+    });
+
+    expect((await db.steps.get('s1'))?.aiPending).toBe(false);
+    expect((await db.steps.get('s2'))?.aiPending).toBe(false);
+  });
+
   it('updates matched steps, deletes doomed ones and stores the summary as a final callout', async () => {
     await seedGuide('g1', [
       makeStep({ id: 's1', description: 'Старый шаг 1', screenshotId: 'shot-1' }),

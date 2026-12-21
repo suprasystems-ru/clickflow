@@ -306,9 +306,9 @@ export function GuideContent({
         const screenshot = sourceGuide.screenshots.get(step.id);
         if (screenshot) {
           try {
-            const rendered = await renderScreenshot(screenshot, { format: 'image/png' });
+            const rendered = await renderScreenshot(screenshot, { format: 'image/jpeg', quality: 0.8, maxWidth: 1024 });
             const b64 = await blobToBase64(rendered);
-            dataUrl = `data:image/png;base64,${b64}`;
+            dataUrl = `data:image/jpeg;base64,${b64}`;
           } catch {
             // keep dataUrl undefined if render fails
           }

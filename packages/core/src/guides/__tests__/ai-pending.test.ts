@@ -27,6 +27,7 @@ import { db } from '../db';
 import {
   applyAiDescription,
   applyNarrationToSteps,
+  clearStaleAiPending,
   clearStepAiPending,
   type GuideChangeEvent,
   updateStepDescription,
@@ -179,6 +180,17 @@ describe('clearStepAiPending', () => {
     expect(guideEvents()).toEqual([]);
   });
 
+  it('stops showing the pending state as soon as a description is written with a source', async () => {
+    await seedPendingStep('s1');
+
+    await updateStepDescription('s1', 'My own words', 'manual');
+
+    const step = await db.steps.get('s1');
+    expect(step?.description).toBe('My own words');
+    expect(step?.descriptionSource).toBe('manual');
+    expect(step?.aiPending).toBe(false);
+  });
+
   it('resolves without writing anything when the step was deleted mid-recording', async () => {
     await seedPendingStep('s1');
     await db.steps.delete('s1');
@@ -209,6 +221,20 @@ describe('clearStepAiPending', () => {
 });
 
 describe('applyAiDescription', () => {
+  it('clears every pending flag left behind by a worker that stopped mid-queue', async () => {
+    await seedPendingStep('s1');
+    await seedPendingStep('s2', { index: 1 });
+    await db.steps.add(makeStep({ id: 's3', index: 2, aiPending: false }));
+    broadcasts.length = 0;
+
+    await expect(clearStaleAiPending()).resolves.toBe(2);
+
+    expect((await db.steps.get('s1'))?.aiPending).toBe(false);
+    expect((await db.steps.get('s2'))?.aiPending).toBe(false);
+    expect((await db.steps.get('s3'))?.aiPending).toBe(false);
+    expect(guideEvents()).toEqual([{ type: 'mutated' }]);
+  });
+
   it('fills a step that narration did not cover', async () => {
     await db.steps.add(makeStep({ id: 's9', aiPending: false }));
 

@@ -1,5 +1,6 @@
 import {
   addStepToGuide,
+  clearStepAiPending,
   createStep,
   deleteStep,
   getStepsForGuide,
@@ -32,6 +33,8 @@ export async function applyGuideSynthesis(guideId: string, result: GuideSynthesi
       step.description !== current.description
     ) {
       await updateStepDescription(step.stepId, step.description, 'ai');
+    } else if (current?.aiPending === true) {
+      await clearStepAiPending(step.stepId);
     }
   }
 

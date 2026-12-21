@@ -35,6 +35,7 @@ class FakeCanvas {
       canvas: this,
       drawImage: record('drawImage'),
       translate: record('translate'),
+      scale: record('scale'),
       save: record('save'),
       restore: record('restore'),
     };
@@ -141,6 +142,14 @@ describe('renderScreenshot', () => {
   it('returns the encoded blob', async () => {
     await expect(renderScreenshot(makeScreenshot())).resolves.toBeInstanceOf(Blob);
   });
+
+  it('shrinks the canvas to maxWidth while annotations keep image coordinates', async () => {
+    await renderScreenshot(makeScreenshot(), { maxWidth: 600 });
+
+    expect(canvases[0]!.width).toBe(600);
+    expect(canvases[0]!.height).toBe(450);
+    expect(calls.find((c) => c.m === 'scale')?.a).toEqual([0.5, 0.5]);
+  });
 });
 
 describe('renderScreenshot click target', () => {
@@ -159,6 +168,9 @@ describe('renderScreenshot click target', () => {
       h: 120,
       color: DEFAULT_TARGET_COLOR,
       border: 'dashed',
+      glowColor: DEFAULT_TARGET_COLOR,
+      glowIntensity: 2,
+      glowRadius: 16,
     });
   });
 

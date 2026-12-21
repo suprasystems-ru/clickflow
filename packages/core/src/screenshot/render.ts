@@ -10,6 +10,7 @@ interface RenderOptions {
   format?: 'image/webp' | 'image/jpeg' | 'image/png';
   quality?: number;
   viewport?: ScreenshotBounds;
+  maxWidth?: number;
   target?: boolean;
   annotations?: 'all' | 'redactions';
 }
@@ -83,12 +84,17 @@ export async function renderScreenshot(screenshot: Screenshot, opts: RenderOptio
   const viewport = opts.viewport ?? resolveViewport(screenshot);
   const bitmap = await createImageBitmap(screenshot.blob);
 
-  const canvas = new OffscreenCanvas(Math.round(viewport.width), Math.round(viewport.height));
+  const scale = opts.maxWidth && opts.maxWidth > 0 ? Math.min(1, opts.maxWidth / viewport.width) : 1;
+  const canvas = new OffscreenCanvas(
+    Math.max(1, Math.round(viewport.width * scale)),
+    Math.max(1, Math.round(viewport.height * scale)),
+  );
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(bitmap, viewport.x, viewport.y, viewport.width, viewport.height, 0, 0, canvas.width, canvas.height);
   bitmap.close();
 
   ctx.translate(-viewport.x, -viewport.y);
+  if (scale !== 1) ctx.scale(scale, scale);
 
   const target = opts.target === false ? null : resolveTarget(screenshot);
   if (target) {

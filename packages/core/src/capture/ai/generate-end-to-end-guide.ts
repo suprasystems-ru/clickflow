@@ -6,6 +6,8 @@ import { DEFAULT_GUIDE_SYNTHESIS_PROMPT } from './custom-prompts';
 import { createModel } from './provider';
 import { readAiCredentials } from './read-ai-credentials';
 
+const GUIDE_SYNTHESIS_TIMEOUT_MS = 10 * 60_000;
+
 interface GuideSynthesisStep {
   stepId: string;
   description: string;
@@ -130,6 +132,8 @@ ${screenshotList}
 ${blockList}`;
 
   const model = createModel(keys.provider, keys.model, keys.apiKey, keys.baseUrl, keys.headers);
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), GUIDE_SYNTHESIS_TIMEOUT_MS);
 
   const userContent: Array<{ type: 'text'; text: string } | { type: 'image'; image: string }> = [
     { type: 'text', text: textPayload },
@@ -156,6 +160,7 @@ ${blockList}`;
       system: systemPrompt,
       messages: [{ role: 'user', content: userContent }],
       maxOutputTokens: 32000,
+      abortSignal: deadline.signal,
     });
     rawJson = text;
   } catch (multimodalErr) {
@@ -166,14 +171,20 @@ ${blockList}`;
         system: systemPrompt,
         messages: [{ role: 'user', content: [{ type: 'text', text: textPayload }] }],
         maxOutputTokens: 32000,
+        abortSignal: deadline.signal,
       });
       rawJson = text;
     } catch (textErr) {
       logger.error('Text-only guide synthesis also failed', textErr);
+      clearTimeout(timer);
+      if (deadline.signal.aborted) {
+        throw new Error(`ИИ не ответил за ${Math.round(GUIDE_SYNTHESIS_TIMEOUT_MS / 60_000)} минут`);
+      }
       const msg = textErr instanceof Error ? textErr.message : String(textErr);
       throw new Error(`Ошибка запроса к ИИ (${keys.baseUrl || keys.provider}, модель ${keys.model}): ${msg}`);
     }
   }
+  clearTimeout(timer);
 
   let parsed: GuideSynthesisResult;
   try {

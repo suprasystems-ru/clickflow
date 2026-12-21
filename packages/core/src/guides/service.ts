@@ -30,6 +30,7 @@ export const applyNarrationToSteps: GuideStore['applyNarrationToSteps'] = (...ar
   store.applyNarrationToSteps(...args);
 export const applyAiDescription: GuideStore['applyAiDescription'] = (...args) => store.applyAiDescription(...args);
 export const clearStepAiPending: GuideStore['clearStepAiPending'] = (...args) => store.clearStepAiPending(...args);
+export const clearStaleAiPending: GuideStore['clearStaleAiPending'] = (...args) => store.clearStaleAiPending(...args);
 export const getStep: GuideStore['getStep'] = (...args) => store.getStep(...args);
 export const updateStepInputValue: GuideStore['updateStepInputValue'] = (...args) =>
   store.updateStepInputValue(...args);

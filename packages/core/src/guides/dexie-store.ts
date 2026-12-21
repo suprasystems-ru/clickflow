@@ -437,7 +437,10 @@ async function updateCallout(stepId: string, variant: CalloutVariant, color?: st
 
 async function updateStepDescription(stepId: string, description: string, source?: DescriptionSource): Promise<void> {
   if (!stepId) return;
-  await db.steps.update(stepId, source ? { description, descriptionSource: source } : { description });
+  await db.steps.update(
+    stepId,
+    source ? { description, descriptionSource: source, aiPending: false } : { description },
+  );
 }
 
 async function applyNarrationToSteps(
@@ -741,6 +744,11 @@ async function clearStepAiPending(stepId: string, description?: string): Promise
   if (wrote) notifyGuidesChanged({ type: 'mutated' });
 }
 
+async function clearStaleAiPending(): Promise<number> {
+  const cleared = await db.steps.filter((step) => step.aiPending === true).modify({ aiPending: false });
+  if (cleared > 0) notifyGuidesChanged({ type: 'mutated' });
+  return cleared;
+}
 async function getStep(stepId: string): Promise<Step | undefined> {
   return db.steps.get(stepId);
 }
@@ -1027,6 +1035,7 @@ export const dexieStore = {
   applyNarrationToSteps,
   applyAiDescription,
   clearStepAiPending,
+  clearStaleAiPending,
   getStep,
   updateStepInputValue,
   markReplayUnconfirmed,
