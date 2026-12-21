@@ -82,34 +82,39 @@ describe('resolveVoiceApiKey', () => {
     });
   });
 
-  it('falls back to openai for an unknown or missing provider', () => {
+  it('falls back to the local Whisper server for an unknown or missing provider', () => {
     expect(resolveVoiceApiKey({ voiceProvider: 'deepgram', aiApiKey: 'sk-ai' })).toEqual({
-      provider: 'openai',
-      apiKey: 'sk-ai',
+      provider: 'server',
+      apiKey: 'local-whisper',
+      baseUrl: 'http://127.0.0.1:8787/v1',
     });
-    expect(resolveVoiceApiKey({}).provider).toBe('openai');
+    expect(resolveVoiceApiKey({}).provider).toBe('server');
   });
 
-  it('resolves nothing from empty storage', () => {
-    expect(resolveVoiceApiKey({})).toEqual({ provider: 'openai', apiKey: '' });
+  it('uses the local Whisper server when storage is empty', () => {
+    expect(resolveVoiceApiKey({})).toEqual({
+      provider: 'server',
+      apiKey: 'local-whisper',
+      baseUrl: 'http://127.0.0.1:8787/v1',
+    });
   });
 });
 
 describe('hasVoiceApiKey', () => {
-  it('is true when a key resolves and false when none does', () => {
+  it('is true when a key resolves or the local server is available and false when none does', () => {
     expect(hasVoiceApiKey({ voiceProvider: 'openai', aiApiKey: 'sk-ai' })).toBe(true);
     expect(hasVoiceApiKey({ voiceProvider: 'groq', aiApiKey: 'sk-ai' })).toBe(false);
-    expect(hasVoiceApiKey({})).toBe(false);
+    expect(hasVoiceApiKey({})).toBe(true);
   });
 });
 
 describe('normalizeVoiceProvider', () => {
-  it('accepts groq and server and defaults everything else to openai', () => {
+  it('accepts groq and openai and defaults everything else to the server', () => {
     expect(normalizeVoiceProvider('groq')).toBe('groq');
     expect(normalizeVoiceProvider('server')).toBe('server');
     expect(normalizeVoiceProvider('openai')).toBe('openai');
-    expect(normalizeVoiceProvider('whisper.cpp')).toBe('openai');
-    expect(normalizeVoiceProvider(undefined)).toBe('openai');
+    expect(normalizeVoiceProvider('whisper.cpp')).toBe('server');
+    expect(normalizeVoiceProvider(undefined)).toBe('server');
   });
 });
 
@@ -152,8 +157,35 @@ describe('resolveVoiceApiKey with the voice provider set to server', () => {
     expect(hasVoiceApiKey({ ...server, apiKeys: {} })).toBe(true);
   });
 
-  it('is unusable without an address', () => {
-    expect(hasVoiceApiKey({ voiceProvider: 'server', apiKeys: { server: 'sk-local' } })).toBe(false);
+  it('keeps the local Whisper default when no voice provider was chosen', () => {
+    expect(resolveVoiceApiKey({ aiServerUrl: 'http://localhost:8000/v1', apiKeys: { server: 'sk-llm' } })).toEqual({
+      provider: 'server',
+      apiKey: 'local-whisper',
+      baseUrl: 'http://127.0.0.1:8787/v1',
+    });
+  });
+
+  it('uses the dedicated voice server URL even when an AI server is configured', () => {
+    expect(
+      resolveVoiceApiKey({
+        voiceProvider: 'server',
+        voiceServerUrl: 'http://127.0.0.1:8787/v1',
+        aiServerUrl: 'https://llm.example/v1',
+        apiKeys: { server: 'sk-llm' },
+      }),
+    ).toEqual({
+      provider: 'server',
+      apiKey: 'sk-llm',
+      baseUrl: 'http://127.0.0.1:8787/v1',
+    });
+  });
+
+  it('falls back to the local Whisper address when no server address is set', () => {
+    expect(resolveVoiceApiKey({ voiceProvider: 'server', apiKeys: { server: 'sk-local' } })).toEqual({
+      provider: 'server',
+      apiKey: 'local-whisper',
+      baseUrl: 'http://127.0.0.1:8787/v1',
+    });
   });
 
   it('is unusable when the server speaks the Anthropic protocol', () => {

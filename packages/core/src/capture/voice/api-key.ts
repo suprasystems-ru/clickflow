@@ -20,7 +20,7 @@ export interface ResolvedVoiceApiKey {
 }
 
 export function normalizeVoiceProvider(value: unknown): VoiceProvider {
-  return value === 'groq' || value === 'server' ? value : 'openai';
+  return value === 'groq' || value === 'openai' ? value : 'server';
 }
 
 function trimmed(value: unknown): string {
@@ -28,7 +28,10 @@ function trimmed(value: unknown): string {
 }
 
 function resolveServerVoice(settings: VoiceKeySettings): ResolvedVoiceApiKey {
-  const server = resolveServer(settings);
+  const voiceUrl = trimmed(settings.voiceServerUrl);
+  const voiceKey = trimmed(settings.voiceApiKey) || readApiKeys(settings).server || 'local-whisper';
+  if (voiceUrl) return { provider: 'server', apiKey: voiceKey, baseUrl: voiceUrl };
+  const server = settings.voiceProvider === 'server' ? resolveServer(settings) : null;
   if (server) {
     if (server.protocol === 'anthropic') return { provider: 'server', apiKey: '' };
     const headers = requestHeaders(server.headers);
@@ -39,10 +42,11 @@ function resolveServerVoice(settings: VoiceKeySettings): ResolvedVoiceApiKey {
       ...(Object.keys(headers).length > 0 ? { headers } : {}),
     };
   }
-  const voiceUrl = trimmed(settings.voiceServerUrl);
-  if (!voiceUrl) return { provider: 'server', apiKey: '' };
-  const voiceKey = trimmed(settings.voiceApiKey) || readApiKeys(settings).server || '';
-  return { provider: 'server', apiKey: voiceKey, baseUrl: voiceUrl };
+  return {
+    provider: 'server',
+    apiKey: trimmed(settings.voiceApiKey) || 'local-whisper',
+    baseUrl: 'http://127.0.0.1:8787/v1',
+  };
 }
 
 export function resolveVoiceApiKey(settings: VoiceKeySettings): ResolvedVoiceApiKey {
